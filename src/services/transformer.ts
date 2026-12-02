@@ -333,9 +333,9 @@ function returnStatementPlugin(ctx: TransformContext): Visitor {
     ReturnStatement(path) {
       const capture = buildCaptureCall(ctx, "ReturnStatement", path.node.loc);
       const exitScope = buildExitScopeCall();
-      // Insert in order: capture fires, then scope pops, then return executes
-      path.insertBefore(exitScope);
-      path.insertBefore(capture);
+      // Insert in order: capture fires (frame still on the stack), then scope
+      // pops, then return executes
+      path.insertBefore([capture, exitScope]);
       path.skip();
     },
   };
@@ -376,9 +376,13 @@ function loopIterationPlugin(ctx: TransformContext): Visitor {
     }
     const block = path.node.body as t.BlockStatement;
 
-    // ── Prepend per-iteration capture ──────────────────────────────────────
+    // ── Prepend per-iteration tracking + capture ───────────────────────────
+    // Loop variables (`i` in `for (let i…)`, `x` in `for (const x of…)`) are
+    // updated by the loop header, not by a statement, so no other plugin sees
+    // them change. Track them at the start of every iteration instead.
+    const loopVarTracks = collectLoopVarNames(path.node).map(buildTrackVarCall);
     const iterCapture = buildCaptureCall(ctx, path.node.type, path.node.loc);
-    prependToBlock(block, [iterCapture]);
+    prependToBlock(block, [...loopVarTracks, iterCapture]);
 
     // ── Wrap the whole loop in try/finally for __enterLoop/__exitLoop ──────
     const enterLoop = buildEnterLoopCall();
@@ -434,8 +438,9 @@ function ifBlockPlugin(ctx: TransformContext): Visitor {
 }
 
 /**
- * At the entry of every function declaration / expression / arrow function,
- * prepend `__enterScope(name, line)`.
+ * At the entry of every function declaration / expression / arrow function /
+ * class or object method, prepend `__enterScope(name, line)` followed by
+ * `__trackVar` for each parameter.
  * At the end of the body (for functions without an explicit return that exits
  * via `__exitScope` already), append `__exitScope()`.
  */
@@ -445,13 +450,21 @@ function functionScopePlugin(): Visitor {
       | t.FunctionDeclaration
       | t.FunctionExpression
       | t.ArrowFunctionExpression
+      | t.ClassMethod
+      | t.ClassPrivateMethod
+      | t.ObjectMethod
     >,
   ) => {
     const node = path.node;
 
     // Resolve a display name for the frame
     let fnName = "<anonymous>";
-    if (t.isFunctionDeclaration(node) && node.id) {
+    if (t.isClassMethod(node) || t.isObjectMethod(node)) {
+      if (t.isIdentifier(node.key)) fnName = node.key.name;
+      else if (t.isStringLiteral(node.key)) fnName = node.key.value;
+    } else if (t.isClassPrivateMethod(node)) {
+      fnName = `#${node.key.id.name}`;
+    } else if (t.isFunctionDeclaration(node) && node.id) {
       fnName = node.id.name;
     } else if (
       t.isFunctionExpression(node) &&
@@ -479,9 +492,15 @@ function functionScopePlugin(): Visitor {
       node.body = t.blockStatement([returnStmt]);
     }
 
+    // Record parameter values on entry so they appear in the first snapshot
+    // inside the function (e.g. `nums` in `hasDuplicate(nums)`).
+    const paramTracks = node.params
+      .flatMap((param) => collectBindingNames(param))
+      .map(buildTrackVarCall);
+
     const body = node.body as t.BlockStatement;
-    // Prepend __enterScope
-    body.body.unshift(enterCall);
+    // Prepend __enterScope, then the parameter tracking
+    body.body.unshift(enterCall, ...paramTracks);
     // Append __exitScope (handles the implicit-return / fall-through case)
     body.body.push(exitCall);
   };
@@ -490,6 +509,9 @@ function functionScopePlugin(): Visitor {
     FunctionDeclaration: handleFunction,
     FunctionExpression: handleFunction,
     ArrowFunctionExpression: handleFunction,
+    ClassMethod: handleFunction,
+    ClassPrivateMethod: handleFunction,
+    ObjectMethod: handleFunction,
   };
 } 
 
@@ -545,7 +567,40 @@ function collectBindingNames(node: t.Node): string[] {
   if (t.isAssignmentPattern(node)) {
     return collectBindingNames(node.left);
   }
+  if (t.isRestElement(node)) {
+    // `...rest` in a parameter list
+    return collectBindingNames(node.argument);
+  }
   return [];
+}
+
+/**
+ * Names a loop header changes on each iteration: declarations and assignments
+ * in a `for` init/update clause, or the binding of a `for…in` / `for…of`.
+ */
+function collectLoopVarNames(loop: t.Node): string[] {
+  const names = new Set<string>();
+  const addFrom = (node: t.Node | null | undefined): void => {
+    if (!node) return;
+    if (t.isVariableDeclaration(node)) {
+      for (const d of node.declarations) collectBindingNames(d.id).forEach((n) => names.add(n));
+    } else if (t.isAssignmentExpression(node)) {
+      collectLValueNames(node.left).forEach((n) => names.add(n));
+    } else if (t.isUpdateExpression(node) && t.isIdentifier(node.argument)) {
+      names.add(node.argument.name);
+    } else if (t.isSequenceExpression(node)) {
+      node.expressions.forEach(addFrom);
+    } else if (t.isLVal(node)) {
+      collectBindingNames(node).forEach((n) => names.add(n));
+    }
+  };
+  if (t.isForStatement(loop)) {
+    addFrom(loop.init);
+    addFrom(loop.update);
+  } else if (t.isForInStatement(loop) || t.isForOfStatement(loop)) {
+    addFrom(loop.left);
+  }
+  return [...names];
 }
 
 /**
