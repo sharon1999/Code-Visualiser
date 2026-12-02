@@ -1,6 +1,6 @@
 import React from 'react';
 import { Play, StepForward, RotateCcw } from 'lucide-react';
-import { useAppDispatch, useAppSelector } from '../../hooks/storeHooks';
+import { useAppDispatch } from '../../hooks/storeHooks';
 import { resetCode } from '../../store/editorSlice';
 import { useRunCode } from '../../hooks/useRunCode';
 import { usePlayback } from '../../hooks/usePlayback';

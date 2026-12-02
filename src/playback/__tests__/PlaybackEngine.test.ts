@@ -9,7 +9,7 @@
  * Those code paths are covered by integration tests (Playwright/Cypress).
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { PlaybackEngine } from "../../playback/PlaybackEngine";
 import type { RootState } from "../../store/store";
 import type { PlaybackState } from "../../store/playback/playbackSlice";

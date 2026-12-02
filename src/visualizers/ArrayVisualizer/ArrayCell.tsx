@@ -2,7 +2,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import type { ArrayPointer } from "../../analysis/models/visualization";
 import { getPointerClasses, getPointerDotClass, displayValue } from "../shared/tokens";
-import { FADE_IN, POINTER_SPRING } from "./animations";
+import { POINTER_SPRING } from "./animations";
 
 interface ArrayCellProps {
   index: number;

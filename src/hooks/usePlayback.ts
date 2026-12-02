@@ -21,7 +21,7 @@
 
 import { useEffect, useRef, useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import type { AppDispatch, RootState } from "../store/store";
+import type { AppDispatch } from "../store/store";
 // Static ESM import — require() is not available in Vite/ESM builds.
 import { store } from "../store/store";
 import { PlaybackEngine } from "../playback/PlaybackEngine";
