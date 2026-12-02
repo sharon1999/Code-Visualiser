@@ -524,11 +524,14 @@ function buildVisitor(ctx: TransformContext): Visitor {
  * Recursively collects all identifier names from an LVal (assignment target).
  * Handles simple identifiers, array patterns, and object patterns.
  */
-function collectBindingNames(node: t.LVal | t.Expression): string[] {
+// Accepts any node: Babel 8's `LVal` excludes AssignmentPattern and VoidPattern,
+// so the type guards below do the narrowing. VoidPattern (`const void = x`)
+// binds nothing and falls through to `[]`.
+function collectBindingNames(node: t.Node): string[] {
   if (t.isIdentifier(node)) return [node.name];
   if (t.isArrayPattern(node)) {
     return node.elements.flatMap((el) =>
-      el && !t.isRestElement(el) ? collectBindingNames(el as t.LVal) : [],
+      el && !t.isRestElement(el) ? collectBindingNames(el) : [],
     );
   }
   if (t.isObjectPattern(node)) {
@@ -536,7 +539,7 @@ function collectBindingNames(node: t.LVal | t.Expression): string[] {
       if (t.isRestElement(prop)) {
         return t.isIdentifier(prop.argument) ? [prop.argument.name] : [];
       }
-      return collectBindingNames((prop as t.ObjectProperty).value as t.LVal);
+      return collectBindingNames(prop.value);
     });
   }
   if (t.isAssignmentPattern(node)) {
@@ -555,7 +558,7 @@ function collectLValueNames(node: t.LVal | t.Expression): string[] {
     const root = getMemberRoot(node);
     return root ? [root] : [];
   }
-  return collectBindingNames(node as t.LVal);
+  return collectBindingNames(node);
 }
 
 function getMemberRoot(node: t.MemberExpression): string | null {
