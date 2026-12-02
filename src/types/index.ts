@@ -24,6 +24,31 @@ export type ParseResult =
   | { success: true; ast: BabelFile }
   | { success: false; error: ParseError };
 
+// ─── Editor / Console Types ────────────────────────────────────────────────────
+
+/** Severity of a line shown in the in-app console panel. */
+export type ConsoleLogLevel = "info" | "success" | "warn" | "error";
+
+/** A single line in the in-app console panel (BottomPanel). */
+export interface ConsoleLogEntry {
+  /** Unique id, used as the React key. */
+  id: string;
+  level: ConsoleLogLevel;
+  message: string;
+  /** `Date.now()` when the entry was created. */
+  timestamp: number;
+}
+
+/** Shape of the `editor` Redux slice. */
+export interface EditorState {
+  code: string;
+  language: string;
+  isRunning: boolean;
+  /** Last successfully parsed AST, or null. */
+  ast: BabelFile | null;
+  consoleLogs: ConsoleLogEntry[];
+}
+
 // ─── Transformer Types ─────────────────────────────────────────────────────────
 
 /**
