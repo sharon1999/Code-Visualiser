@@ -53,7 +53,11 @@ const CONTEXT_CACHE_SIZE = 50;
 
 class LruCache<K, V> {
   private readonly _map = new Map<K, V>();
-  constructor(private readonly _maxSize: number) {}
+  private readonly _maxSize: number;
+
+  constructor(maxSize: number) {
+    this._maxSize = maxSize;
+  }
 
   get(key: K): V | undefined {
     const val = this._map.get(key);
