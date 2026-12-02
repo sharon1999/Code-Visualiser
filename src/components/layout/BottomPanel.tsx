@@ -25,11 +25,16 @@ const LEVEL_PREFIX: Record<ConsoleLogEntry['level'], string> = {
 const BottomPanel: React.FC = () => {
   const dispatch = useAppDispatch();
   const consoleLogs = useAppSelector((state) => state.editor.consoleLogs);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  /** Auto-scroll to the latest log entry whenever the list grows. */
+  /**
+   * Auto-scroll to the latest log entry whenever the list grows.
+   * Scrolls only the log container: `scrollIntoView` would also scroll every
+   * scrollable ancestor (including the page), making the layout jump on Run.
+   */
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   }, [consoleLogs]);
 
   const handleClear = () => {
@@ -63,7 +68,7 @@ const BottomPanel: React.FC = () => {
       </div>
 
       {/* Log entries */}
-      <div className="flex-1 p-3 overflow-y-auto font-mono text-xs space-y-1">
+      <div ref={scrollRef} className="flex-1 p-3 overflow-y-auto font-mono text-xs space-y-1">
         {consoleLogs.length === 0 ? (
           <p className="text-muted-foreground select-none">&gt; Ready…</p>
         ) : (
@@ -79,8 +84,6 @@ const BottomPanel: React.FC = () => {
             </div>
           ))
         )}
-        {/* Sentinel for auto-scroll */}
-        <div ref={bottomRef} />
       </div>
     </div>
   );

@@ -19,7 +19,7 @@ import type { AppDispatch, RootState } from "../store/store";
 import { transformCode } from "../services/transformer";
 import { executeCode } from "../services/executor";
 import { SnapshotRecorder } from "../services/snapshotRecorder";
-import { loadSnapshots, clear } from "../store/playback/actions";
+import { loadSnapshots, clear, pause } from "../store/playback/actions";
 import {
   setIsRunning,
   clearConsoleLogs,
@@ -38,7 +38,10 @@ export function useRunCode() {
     // ── 1. Reset UI state ─────────────────────────────────────────────────
     dispatch(clearConsoleLogs());
     dispatch(clearAst());
-    dispatch(clear());
+    // Pause rather than clear: the previous visualisation stays on screen until
+    // loadSnapshots() replaces it, instead of flashing the demo state mid-run.
+    // Failure paths below clear it explicitly.
+    dispatch(pause());
     dispatch(setIsRunning(true));
     dispatch(appendLog({ level: "info", message: "Transforming code…" }));
 
@@ -49,6 +52,7 @@ export function useRunCode() {
       const { message, line, column } = transformResult.error;
       const loc = line != null ? ` (L${line}${column != null ? `:${column}` : ""})` : "";
       dispatch(appendLog({ level: "error", message: `Transform error${loc}: ${message}` }));
+      dispatch(clear());
       dispatch(setIsRunning(false));
       return;
     }
@@ -67,6 +71,7 @@ export function useRunCode() {
         level: "error",
         message: `Executor crashed: ${err instanceof Error ? err.message : String(err)}`,
       }));
+      dispatch(clear());
       dispatch(setIsRunning(false));
       return;
     }

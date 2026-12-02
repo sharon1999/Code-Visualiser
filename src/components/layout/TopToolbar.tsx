@@ -26,7 +26,7 @@ const TopToolbar: React.FC = () => {
           id="btn-run"
           onClick={runCode}
           disabled={isRunning}
-          className={`flex items-center px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+          className={`flex items-center justify-center min-w-[6.5rem] px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
             isRunning
               ? 'bg-muted text-muted-foreground cursor-not-allowed'
               : 'bg-green-600/20 text-green-500 hover:bg-green-600/30'
