@@ -103,6 +103,20 @@ describe("AlgorithmAnalyzer", () => {
       expect(first.arrays).toHaveLength(second.arrays.length);
       expect(first.variables).toHaveLength(second.variables.length);
     });
+
+    // Regression: snapshot ids are step numbers that restart at 1 on every run.
+    // Re-running edited code must not reuse the previous run's cached context.
+    it("does not serve a stale context when a new run reuses snapshot ids", () => {
+      const shared = new AlgorithmAnalyzer();
+      const firstRun = makeSnapshot({ a: 1 }, {}, { id: 1 });
+      const secondRun = makeSnapshot({ b: 2, c: 3 }, {}, { id: 1 });
+
+      const first = shared.analyze(firstRun);
+      const second = shared.analyze(secondRun);
+
+      expect(first.variables.map((v) => v.name)).toEqual(["a"]);
+      expect(second.variables.map((v) => v.name).sort()).toEqual(["b", "c"]);
+    });
   });
 
   describe("custom detector injection", () => {

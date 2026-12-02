@@ -23,9 +23,9 @@
  * No changes to existing detectors or this class body are needed.
  *
  * ### Performance
- * - Context is memoised by snapshot `id` (LRU with a small cap) so repeated
- *   calls for the same snapshot (e.g. when the user scrubs the timeline) avoid
- *   re-traversal.
+ * - Context is memoised per snapshot object (WeakMap) so repeated calls for
+ *   the same snapshot (e.g. when the user scrubs the timeline) avoid
+ *   re-traversal. Not keyed by `snapshot.id`, which restarts on every run.
  * - `supports()` guards prevent unnecessary `analyze()` calls.
  */
 
@@ -47,45 +47,20 @@ import { LinkedListDetector } from "../detectors/LinkedListDetector";
 import { TreeDetector } from "../detectors/TreeDetector";
 import { GraphDetector } from "../detectors/GraphDetector";
 
-// ─── LRU cache (tiny) ─────────────────────────────────────────────────────────
-
-const CONTEXT_CACHE_SIZE = 50;
-
-class LruCache<K, V> {
-  private readonly _map = new Map<K, V>();
-  private readonly _maxSize: number;
-
-  constructor(maxSize: number) {
-    this._maxSize = maxSize;
-  }
-
-  get(key: K): V | undefined {
-    const val = this._map.get(key);
-    if (val !== undefined) {
-      // Re-insert to mark as recently used
-      this._map.delete(key);
-      this._map.set(key, val);
-    }
-    return val;
-  }
-
-  set(key: K, value: V): void {
-    if (this._map.has(key)) this._map.delete(key);
-    this._map.set(key, value);
-    if (this._map.size > this._maxSize) {
-      const oldest = this._map.keys().next().value;
-      if (oldest !== undefined) this._map.delete(oldest);
-    }
-  }
-}
-
 // ─── AlgorithmAnalyzer ────────────────────────────────────────────────────────
 
 export class AlgorithmAnalyzer {
   private readonly _detectors: ReadonlyArray<Detector>;
-  private readonly _contextCache = new LruCache<number, AnalysisContext>(
-    CONTEXT_CACHE_SIZE,
-  );
+  /**
+   * Keyed by snapshot object identity, not `snapshot.id`: ids are step numbers
+   * that restart at 1 on every run, so an id-keyed cache would serve the
+   * previous run's context after the user edits and re-runs their code.
+   * A WeakMap also releases entries once a run's snapshots are discarded.
+   */
+  private readonly _contextCache = new WeakMap<
+    ExecutionSnapshot,
+    AnalysisContext
+  >();
 
   /**
    * @param detectors - Optional list of detectors.  Defaults to
@@ -158,11 +133,11 @@ export class AlgorithmAnalyzer {
   // ── Private helpers ─────────────────────────────────────────────────────────
 
   private _getOrBuildContext(snapshot: ExecutionSnapshot): AnalysisContext {
-    const cached = this._contextCache.get(snapshot.id);
+    const cached = this._contextCache.get(snapshot);
     if (cached) return cached;
 
     const context = buildContext(snapshot);
-    this._contextCache.set(snapshot.id, context);
+    this._contextCache.set(snapshot, context);
     return context;
   }
 
