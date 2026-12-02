@@ -5,6 +5,9 @@ import BottomPanel from './BottomPanel';
 import CodeEditor from '../editor/CodeEditor';
 import PlaybackController from '../../playback/PlaybackController';
 
+// Test Cases panel is a placeholder for now; flip to true to bring it back.
+const SHOW_TEST_CASES = false;
+
 const MainLayout: React.FC = () => {
   return (
     <div className="h-screen w-screen flex flex-col bg-background text-foreground overflow-hidden">
@@ -12,10 +15,12 @@ const MainLayout: React.FC = () => {
 
       <div className="flex-1 flex flex-col overflow-hidden">
         <div className="flex-1 flex overflow-hidden">
-          {/* Left Sidebar */}
-          <div className="w-64 flex-shrink-0 hidden md:block">
-            <Sidebar title="Test Cases" side="left" />
-          </div>
+          {/* Left Sidebar — Test Cases (hidden for now) */}
+          {SHOW_TEST_CASES && (
+            <div className="w-64 flex-shrink-0 hidden md:block">
+              <Sidebar title="Test Cases" side="left" />
+            </div>
+          )}
 
           {/* Center Editor */}
           <div className="flex-1 min-w-0 flex flex-col bg-[#1e1e1e]">
