@@ -23,6 +23,7 @@ const CodeEditor: React.FC = () => {
         onChange={handleEditorChange}
         options={{
           minimap: { enabled: false },
+          automaticLayout: true, // reflow when the visualization panel is resized
           fontSize: 14,
           wordWrap: 'on',
           scrollBeyondLastLine: false,

@@ -42,7 +42,7 @@ const BottomPanel: React.FC = () => {
   };
 
   return (
-    <div className="h-48 border-t border-border bg-card flex flex-col">
+    <div className="h-full border-t border-border bg-card flex flex-col">
       {/* Header */}
       <div className="h-10 flex items-center justify-between px-4 border-b border-border bg-muted/30 flex-shrink-0">
         <div className="flex items-center">
