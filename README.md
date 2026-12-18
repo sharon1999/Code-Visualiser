@@ -2,6 +2,8 @@
 
 Write JavaScript in the browser and watch it run one step at a time. Code Visualiser records the program's state at every step. It then animates the data structures your code builds, such as arrays with index pointers, stacks, queues, linked lists, binary trees, graphs and hash maps, so you can play, pause, scrub and step through the algorithm.
 
+**Live demo: [code-visualiser-iota.vercel.app](https://code-visualiser-iota.vercel.app)**
+
 ![Code Visualiser stepping through a bubble sort](docs/demo.gif)
 
 ## What it does
