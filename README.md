@@ -4,7 +4,7 @@ Write JavaScript in the browser and watch it run one step at a time. Code Visual
 
 **Live demo: [code-visualiser-iota.vercel.app](https://code-visualiser-iota.vercel.app)**
 
-![Code Visualiser stepping through a bubble sort](docs/demo.gif)
+![Code Visualiser stepping through a bubble sort with inline values, a breakpoint and the call stack](docs/demo.gif)
 
 ## What it does
 
