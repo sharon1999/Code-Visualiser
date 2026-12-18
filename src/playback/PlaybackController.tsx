@@ -20,6 +20,7 @@
  */
 
 import React from "react";
+import { StepBack, StepForward } from "lucide-react";
 import { usePlayback } from "../hooks/usePlayback";
 import Timeline from "./Timeline";
 import PlaybackSlider from "./PlaybackSlider";
@@ -29,19 +30,12 @@ import type { PlaybackSpeed } from "../store/playback/playbackSlice";
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
+// Prev / Next use lucide's step icons (|◀ and ▶|), matching the toolbar's Step button.
 function IconPrev() {
-  return (
-    <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
-      <path d="M4 5a1 1 0 011 1v8a1 1 0 01-2 0V6a1 1 0 011-1zm3.763 1.43a1 1 0 011.474-.874l6 3a1 1 0 010 1.748l-6 3A1 1 0 018 13V7a1 1 0 01-.237-.57z" />
-    </svg>
-  );
+  return <StepBack size={16} strokeWidth={2.25} aria-hidden="true" />;
 }
 function IconNext() {
-  return (
-    <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
-      <path d="M16 5a1 1 0 00-1 1v8a1 1 0 002 0V6a1 1 0 00-1-1zm-3.763 1.43a1 1 0 00-1.474-.874l-6 3a1 1 0 000 1.748l6 3A1 1 0 0012 13V7a1 1 0 00.237-.57z" />
-    </svg>
-  );
+  return <StepForward size={16} strokeWidth={2.25} aria-hidden="true" />;
 }
 function IconPlay() {
   return (
