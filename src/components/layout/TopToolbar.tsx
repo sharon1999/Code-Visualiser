@@ -17,7 +17,7 @@ const TopToolbar: React.FC = () => {
   return (
     <div className="h-12 border-b border-border bg-card flex items-center px-4 justify-between">
       <div className="flex items-center space-x-4">
-        <h1 className="text-sm font-semibold text-foreground tracking-wide">DSA Visualizer</h1>
+        <h1 className="text-sm font-semibold text-foreground tracking-wide">Code Visualiser</h1>
       </div>
 
       <div className="flex items-center space-x-2">

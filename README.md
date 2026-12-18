@@ -141,3 +141,7 @@ npm test
 - Only JavaScript is supported for now.
 - Stacks, queues and graphs are recognised partly by variable name. An array named `stack`, `queue` or `dq` is drawn as that structure, while an array named `items` is drawn as a plain array.
 - A run stops after 5 seconds, so very long loops end early and report a timeout.
+
+## License
+
+[MIT](LICENSE) © 2026 Sharon Antony
