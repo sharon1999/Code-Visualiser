@@ -44,6 +44,7 @@ function makeState(overrides: Partial<PlaybackState> = {}): RootState {
     speed: 1,
     direction: "forward",
     initialized: true,
+    breakpoints: [],
     ...overrides,
   };
   // We only need the playback key for these tests

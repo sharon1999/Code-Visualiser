@@ -19,6 +19,12 @@ Write JavaScript in the browser and watch it run one step at a time. Code Visual
   - **Variables:** an inspector for primitive values
 - **Animated visualisers.** Each structure has its own component, built with Framer Motion, so swaps, pushes and pointer moves animate between steps.
 - **Playback controls.** Play and pause, step forward and back, scrub along the timeline, change the speed from 0.25× to 8×, and use keyboard shortcuts.
+- **Debugger in the editor.** As you step, the editor works like a debugger:
+  - **Current line:** the line that just ran is highlighted, with an arrow in the gutter.
+  - **Inline values:** each line of the running function shows its variables' values, such as `i = 2, arr = [3, 5, 8]`, and values that changed this step turn amber. The **Inline values** button in the toolbar hides or shows them, and the app remembers your choice.
+  - **Hover:** hover over a variable to see its type and full value.
+  - **Breakpoints:** click left of a line number to set one, and Play pauses when it reaches that line.
+  - **Call stack:** a panel lists the functions currently running, including each level of recursion.
 - **Monaco editor.** You get the same editor as VS Code, plus a console panel that shows `console.log` output and errors with line numbers.
 - **Resizable layout.** You can drag the editor, visualisation and console panels to resize them.
 
@@ -60,6 +66,7 @@ src/
 ├── visualizers/    one folder per data structure, plus the registry and renderer
 ├── playback/       playback engine, timeline, slider, speed and step controls
 ├── store/          Redux Toolkit slices: editor and playback
+├── debugger/       editor debug view: inline values, hovers, breakpoints, call stack
 ├── hooks/          useRunCode (the whole pipeline), usePlayback, useResizablePanel
 └── components/     layout (toolbar, sidebar, panels) and the Monaco editor
 ```
@@ -106,6 +113,14 @@ bubbleSort(nums);
 | `npm run test:watch` | Runs Vitest in watch mode                   |
 | `npm run lint`       | Lints with Oxlint                           |
 
+### Debugging
+
+1. Click left of a line number to set a breakpoint. A red dot appears, and you can click it again to remove it.
+2. Press **Run**, then **Play** (or **Space**). Playback stops when it reaches a breakpoint line.
+3. Read the values at the end of each line, or hover over a variable for its full value. Press **→** to step, or **Play** to go on to the next breakpoint.
+
+The highlighted line is the one that **just ran**, so the values shown include its effect. If you edit the code, the debug view hides until you press Run again. Your breakpoints stay, and they move with their lines.
+
 ### Keyboard shortcuts
 
 These work when focus is outside the editor.
@@ -130,7 +145,7 @@ These work when focus is outside the editor.
 
 ## Testing
 
-The test suite has **179 tests in 14 files**. They cover the transformer, the heap serialiser, the playback engine and its Redux slice and selectors, the algorithm analyzer and all eight detectors.
+The test suite has **209 tests in 16 files**. They cover the transformer, the heap serialiser, the playback engine and its Redux slice and selectors (including breakpoints), the algorithm analyzer, all eight detectors and the debugger's inline-value logic.
 
 ```bash
 npm test

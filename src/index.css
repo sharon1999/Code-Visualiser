@@ -62,3 +62,53 @@
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground)); 
 }
+
+/* ─── Editor debugger (src/debugger/useEditorDebugger.ts) ─────────────────── */
+
+.monaco-editor .dbg-current-line {
+  background: rgba(250, 204, 21, 0.13);
+  box-shadow: inset 2px 0 0 #facc15;
+}
+
+/* Arrow in the gutter between line numbers and code */
+.monaco-editor .dbg-current-arrow::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  transform: translateY(-50%);
+  border-style: solid;
+  border-width: 5px 0 5px 8px;
+  border-color: transparent transparent transparent #facc15;
+}
+
+.monaco-editor .dbg-breakpoint,
+.monaco-editor .dbg-breakpoint-hint {
+  cursor: pointer;
+}
+.monaco-editor .dbg-breakpoint::before,
+.monaco-editor .dbg-breakpoint-hint::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: #ef4444;
+}
+.monaco-editor .dbg-breakpoint-hint::before {
+  background: rgba(239, 68, 68, 0.4);
+}
+
+/* `name = value` labels after each line */
+.monaco-editor .dbg-inline {
+  color: #7dd3c0;
+  opacity: 0.75;
+  font-style: italic;
+}
+.monaco-editor .dbg-inline-changed {
+  color: #fbbf24;
+  opacity: 1;
+}

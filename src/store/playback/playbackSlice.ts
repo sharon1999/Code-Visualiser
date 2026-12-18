@@ -20,6 +20,10 @@
  *
  * 5. `initialized` is false until `loadSnapshots()` is dispatched; UI guards
  *    on this flag to avoid rendering the timeline before data is ready.
+ *
+ * 6. `breakpoints` are 1-based source lines set from the editor gutter.  They
+ *    survive new runs and `clear()`.  While playing, `next()` pauses on a
+ *    snapshot whose line has a breakpoint (see `next` for the exact rule).
  */
 
 import {
@@ -43,6 +47,8 @@ export interface PlaybackState {
   direction: "forward" | "backward";
   /** `false` until the first `loadSnapshots` dispatch. */
   initialized: boolean;
+  /** 1-based source lines with a breakpoint, sorted ascending, no duplicates. */
+  breakpoints: number[];
 }
 
 // ─── Allowed speed values ─────────────────────────────────────────────────────
@@ -59,7 +65,13 @@ const initialState: PlaybackState = {
   speed: 1,
   direction: "forward",
   initialized: false,
+  breakpoints: [],
 };
+
+/** Sorted, de-duplicated, positive integer lines. */
+function normaliseLines(lines: number[]): number[] {
+  return [...new Set(lines.filter((l) => Number.isInteger(l) && l > 0))].sort((a, b) => a - b);
+}
 
 // ─── Slice ────────────────────────────────────────────────────────────────────
 
@@ -89,6 +101,16 @@ const playbackSlice = createSlice({
       if (state.currentStep < last) {
         state.currentStep += 1;
         state.direction = "forward";
+        // Breakpoint: pause when playback *arrives* at a breakpoint line.
+        // Consecutive snapshots on the same line count as one hit, so pressing
+        // Play while paused on a breakpoint moves on instead of re-pausing.
+        if (state.playing && state.breakpoints.length > 0) {
+          const line = state.snapshots[state.currentStep].line;
+          const prevLine = state.snapshots[state.currentStep - 1].line;
+          if (line !== prevLine && state.breakpoints.includes(line)) {
+            state.playing = false;
+          }
+        }
       } else {
         // End of timeline — pause automatically
         state.playing = false;
@@ -169,8 +191,21 @@ const playbackSlice = createSlice({
      * Wipe all snapshot data and reset to initial state.
      * Called when the user starts a new execution.
      */
-    clear() {
-      return initialState;
+    clear(state) {
+      return { ...initialState, breakpoints: state.breakpoints };
+    },
+
+    /** Add a breakpoint on a 1-based line, or remove it if already set. */
+    toggleBreakpoint(state, action: PayloadAction<number>) {
+      const line = action.payload;
+      state.breakpoints = state.breakpoints.includes(line)
+        ? state.breakpoints.filter((l) => l !== line)
+        : normaliseLines([...state.breakpoints, line]);
+    },
+
+    /** Replace all breakpoints (e.g. after edits move lines around). */
+    setBreakpoints(state, action: PayloadAction<number[]>) {
+      state.breakpoints = normaliseLines(action.payload);
     },
   },
 });
@@ -186,6 +221,8 @@ export const {
   restart,
   setSpeed,
   clear,
+  toggleBreakpoint,
+  setBreakpoints,
 } = playbackSlice.actions;
 
 export default playbackSlice.reducer;

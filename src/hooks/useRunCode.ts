@@ -22,6 +22,7 @@ import { SnapshotRecorder } from "../services/snapshotRecorder";
 import { loadSnapshots, clear, pause } from "../store/playback/actions";
 import {
   setIsRunning,
+  setLastRunCode,
   clearConsoleLogs,
   clearAst,
   appendLog,
@@ -106,6 +107,7 @@ export function useRunCode() {
       }));
     }
 
+    dispatch(setLastRunCode(snapshots.length > 0 ? code : null));
     dispatch(loadSnapshots(snapshots));
     dispatch(setIsRunning(false));
   }, [code, isRunning, dispatch]);

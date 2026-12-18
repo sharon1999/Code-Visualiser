@@ -20,4 +20,6 @@ export {
   restart,
   setSpeed,
   clear,
+  toggleBreakpoint,
+  setBreakpoints,
 } from "./playbackSlice";

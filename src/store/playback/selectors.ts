@@ -34,6 +34,7 @@ export const selectDirection = (state: RootState) => state.playback.direction;
 export const selectInitialized = (state: RootState) => state.playback.initialized;
 export const selectSnapshotCount = (state: RootState) =>
   state.playback.snapshots.length;
+export const selectBreakpoints = (state: RootState) => state.playback.breakpoints;
 
 // ─── Derived selectors (memoised) ─────────────────────────────────────────────
 

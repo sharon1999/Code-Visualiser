@@ -33,6 +33,7 @@ function makePlaybackState(overrides: Partial<PlaybackState> = {}): PlaybackStat
     speed: 1,
     direction: "forward",
     initialized: true,
+    breakpoints: [],
     ...overrides,
   };
 }

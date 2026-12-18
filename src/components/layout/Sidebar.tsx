@@ -4,6 +4,7 @@ import VisualizationRenderer from '../../visualizers/VisualizationRenderer';
 import { selectCurrentSnapshot, selectInitialized } from '../../store/playback/selectors';
 import { AlgorithmAnalyzer } from '../../analysis/analyzer/AlgorithmAnalyzer';
 import { SAMPLE_FULL } from '../../visualizers/__tests__/sampleData';
+import CallStackPanel from '../../debugger/CallStackPanel';
 
 interface SidebarProps {
   title: string;
@@ -45,6 +46,11 @@ const RightPanel: React.FC = () => {
 
       {/* Scrollable visualization panel */}
       <div className="flex-1 overflow-y-auto px-3 py-4">
+        {snapshot && (
+          <div className="mb-4">
+            <CallStackPanel snapshot={snapshot} />
+          </div>
+        )}
         <VisualizationRenderer
           state={vizState}
           emptyMessage="Run code to see visualizations"

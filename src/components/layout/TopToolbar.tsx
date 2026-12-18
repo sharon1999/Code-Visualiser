@@ -1,7 +1,11 @@
-import React from 'react';
-import { Play, StepForward, RotateCcw } from 'lucide-react';
-import { useAppDispatch } from '../../hooks/storeHooks';
-import { resetCode } from '../../store/editorSlice';
+import React, { useEffect } from 'react';
+import { Play, StepForward, RotateCcw, Eye, EyeOff } from 'lucide-react';
+import { useAppDispatch, useAppSelector } from '../../hooks/storeHooks';
+import {
+  INLINE_VALUES_STORAGE_KEY,
+  resetCode,
+  setShowInlineValues,
+} from '../../store/editorSlice';
 import { useRunCode } from '../../hooks/useRunCode';
 import { usePlayback } from '../../hooks/usePlayback';
 
@@ -9,6 +13,16 @@ const TopToolbar: React.FC = () => {
   const dispatch = useAppDispatch();
   const { runCode, isRunning } = useRunCode();
   const { initialized, next, isAtEnd } = usePlayback();
+  const showInlineValues = useAppSelector((s) => s.editor.showInlineValues);
+
+  // Remember the choice between visits.
+  useEffect(() => {
+    try {
+      localStorage.setItem(INLINE_VALUES_STORAGE_KEY, String(showInlineValues));
+    } catch {
+      /* storage unavailable: keep the choice for this visit only */
+    }
+  }, [showInlineValues]);
 
   const handleReset = () => {
     dispatch(resetCode());
@@ -64,8 +78,24 @@ const TopToolbar: React.FC = () => {
         </button>
       </div>
 
-      <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-        <span>Settings</span>
+      <div className="flex items-center space-x-2">
+        {/* Inline values — show/hide the `name = value` labels in the editor */}
+        <button
+          id="btn-inline-values"
+          type="button"
+          role="switch"
+          aria-checked={showInlineValues}
+          onClick={() => dispatch(setShowInlineValues(!showInlineValues))}
+          title={showInlineValues ? 'Hide values next to the code' : 'Show values next to the code'}
+          className={`flex items-center px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+            showInlineValues
+              ? 'bg-teal-500/15 text-teal-300 hover:bg-teal-500/25'
+              : 'text-muted-foreground hover:bg-muted'
+          }`}
+        >
+          {showInlineValues ? <Eye size={16} className="mr-1.5" /> : <EyeOff size={16} className="mr-1.5" />}
+          Inline values
+        </button>
       </div>
     </div>
   );

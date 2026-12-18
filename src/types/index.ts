@@ -47,6 +47,14 @@ export interface EditorState {
   /** Last successfully parsed AST, or null. */
   ast: BabelFile | null;
   consoleLogs: ConsoleLogEntry[];
+  /**
+   * The source the loaded snapshots were recorded from, or null.  The editor's
+   * debug view (current line, inline values, hovers) only shows while the
+   * editor still holds exactly this code.
+   */
+  lastRunCode: string | null;
+  /** Show `name = value` labels after each line while debugging. */
+  showInlineValues: boolean;
 }
 
 // ─── Transformer Types ─────────────────────────────────────────────────────────

@@ -18,14 +18,27 @@ function makeLogEntry(
   };
 }
 
+/** localStorage key for the inline-values toggle. */
+export const INLINE_VALUES_STORAGE_KEY = 'cv.showInlineValues';
+
+function loadShowInlineValues(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(INLINE_VALUES_STORAGE_KEY) !== 'false';
+  } catch {
+    return true; // storage unavailable (tests, privacy mode): default on
+  }
+}
+
 // ─── Initial State ────────────────────────────────────────────────────────────
 
 const initialState: EditorState = {
-  code: '// Welcome to the DSA Code Visualizer\nfunction twoSum(nums, target) {\n  \n}',
+  code: '// Welcome to Code Visualiser\nfunction twoSum(nums, target) {\n  \n}',
   language: 'javascript',
   isRunning: false,
   ast: null,
   consoleLogs: [],
+  lastRunCode: null,
+  showInlineValues: loadShowInlineValues(),
 };
 
 // ─── Slice ────────────────────────────────────────────────────────────────────
@@ -55,6 +68,18 @@ const editorSlice = createSlice({
 
     setIsRunning: (state, action: PayloadAction<boolean>) => {
       state.isRunning = action.payload;
+    },
+
+    /** Records which source the loaded snapshots came from (null = none). */
+    setLastRunCode: (state, action: PayloadAction<string | null>) => {
+      state.lastRunCode = action.payload;
+    },
+
+    // ── Debugger display ────────────────────────────────────────────────────
+
+    /** Shows or hides the inline `name = value` labels in the editor. */
+    setShowInlineValues: (state, action: PayloadAction<boolean>) => {
+      state.showInlineValues = action.payload;
     },
 
     // ── AST ─────────────────────────────────────────────────────────────────
@@ -100,6 +125,8 @@ export const {
   setCode,
   setLanguage,
   setIsRunning,
+  setLastRunCode,
+  setShowInlineValues,
   resetCode,
   setAst,
   clearAst,
