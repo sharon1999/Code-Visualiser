@@ -1,32 +1,141 @@
-# React + TypeScript + Vite
+# Code Visualiser
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Write JavaScript in the browser and watch it run one step at a time. Code Visualiser records the program's state at every step. It then animates the data structures your code builds, such as arrays with index pointers, stacks, queues, linked lists, binary trees, graphs and hash maps, so you can play, pause, scrub and step through the algorithm.
 
-Currently, two official plugins are available:
+![Code Visualiser stepping through a bubble sort](docs/demo.gif)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## What it does
 
-## React Compiler
+- **Step-by-step execution.** Your code is instrumented and run in a sandbox, and a snapshot of every variable and heap object is taken at each step.
+- **Automatic data-structure detection.** You don't add annotations. The analysis layer reads each snapshot and works out what every value is from its shape and name:
+  - **Array:** with live index pointers such as `i`, `j`, `left`, `right` and `mid`
+  - **Stack and queue:** arrays named like `stack`, `queue`, `dq` or `bfsQueue`
+  - **Linked list:** objects with `val` or `data` plus `next`, with cycle detection
+  - **Binary tree:** objects with `val` plus `left` and `right`
+  - **Graph:** adjacency lists, where every property points to an array
+  - **Hash map:** `Map` instances and plain objects used as dictionaries
+  - **Variables:** an inspector for primitive values
+- **Animated visualisers.** Each structure has its own component, built with Framer Motion, so swaps, pushes and pointer moves animate between steps.
+- **Playback controls.** Play and pause, step forward and back, scrub along the timeline, change the speed from 0.25× to 8×, and use keyboard shortcuts.
+- **Monaco editor.** You get the same editor as VS Code, plus a console panel that shows `console.log` output and errors with line numbers.
+- **Resizable layout.** You can drag the editor, visualisation and console panels to resize them.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## How it works
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```mermaid
+flowchart LR
+    A[Monaco editor] -->|source| B[Parser<br/>Babel]
+    B -->|AST| C[Transformer<br/>inject __capture hooks]
+    C -->|instrumented JS| D[Executor<br/>Web Worker sandbox]
+    D -->|heap snapshots| E[Snapshot recorder]
+    E -->|timeline| F[(Redux store<br/>playback slice)]
+    F --> G[Algorithm analyzer<br/>8 detectors]
+    G -->|visualisation state| H[Visualization registry]
+    H --> I[Animated visualisers]
+    F <--> J[Playback engine<br/>play · step · scrub]
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+1. **Parse.** [`services/parser.ts`](src/services/parser.ts) turns the source into a Babel AST.
+2. **Transform.** [`services/transformer.ts`](src/services/transformer.ts) walks the AST and inserts the instrumentation calls:
+   - `__trackVar` and `__capture` after declarations, assignments and updates
+   - `__capture` at the start of every loop iteration
+   - `__enterScope` and `__exitScope` around function bodies, which builds the call stack
+
+   A `WeakSet` guard stops nodes the transformer has just inserted from being visited again, so loops aren't instrumented forever.
+3. **Execute.** [`services/executor.ts`](src/services/executor.ts) starts a new Web Worker for every run and stops it after a 5-second timeout. Inside the worker, [`worker/executor.worker.ts`](src/worker/executor.worker.ts) runs the code through `new Function`, with browser globals such as `window`, `document`, `fetch` and `localStorage` blocked. [`worker/heapSerialiser.ts`](src/worker/heapSerialiser.ts) turns live objects into a heap where objects refer to each other by reference ID (`@h1`, `@h2` and so on). This keeps shared references and cycles intact.
+4. **Record.** [`services/snapshotRecorder.ts`](src/services/snapshotRecorder.ts) fills in source lines for each snapshot, checks the timeline and loads it into the Redux store.
+5. **Analyse.** [`analysis/analyzer/AlgorithmAnalyzer.ts`](src/analysis/analyzer/AlgorithmAnalyzer.ts) runs every detector in [`analysis/detectors/`](src/analysis/detectors) on the current snapshot and caches the results for each snapshot.
+6. **Render.** [`visualizers/VisualizationRenderer.tsx`](src/visualizers/VisualizationRenderer.tsx) looks up each result in a registry and draws the matching component. To add a new visualiser, register it once in [`registerAll.ts`](src/visualizers/registerAll.ts).
+7. **Play back.** [`playback/PlaybackEngine.ts`](src/playback/PlaybackEngine.ts) moves through the timeline at the speed you choose. Its state lives in a Redux Toolkit slice.
+
+### Project structure
+
+```
+src/
+├── services/       parser, transformer, executor and snapshot recorder
+├── worker/         Web Worker sandbox and heap serialiser
+├── analysis/       algorithm analyzer, detectors and naming heuristics
+├── visualizers/    one folder per data structure, plus the registry and renderer
+├── playback/       playback engine, timeline, slider, speed and step controls
+├── store/          Redux Toolkit slices: editor and playback
+├── hooks/          useRunCode (the whole pipeline), usePlayback, useResizablePanel
+└── components/     layout (toolbar, sidebar, panels) and the Monaco editor
+```
+
+## Getting started
+
+You need **Node.js 20.19 or later (or 22.12 or later)** and npm. These are Vite 8's minimums.
+
+```bash
+git clone https://github.com/sharon1999/Code-Visualiser.git
+cd Code-Visualiser
+npm install
+npm run dev
+```
+
+Open the URL Vite prints, usually http://localhost:5173. Paste some code and press **Run**. For example:
+
+```js
+function bubbleSort(arr) {
+  for (let i = 0; i < arr.length; i++) {
+    for (let j = 0; j < arr.length - i - 1; j++) {
+      if (arr[j] > arr[j + 1]) {
+        const tmp = arr[j];
+        arr[j] = arr[j + 1];
+        arr[j + 1] = tmp;
+      }
+    }
+  }
+  return arr;
+}
+
+const nums = [5, 3, 8, 1, 9, 2];
+bubbleSort(nums);
+```
+
+### Scripts
+
+| Command              | What it does                                |
+| -------------------- | ------------------------------------------- |
+| `npm run dev`        | Starts the Vite dev server with hot reload  |
+| `npm run build`      | Type-checks with `tsc -b`, then builds into `dist/` |
+| `npm run preview`    | Serves the production build locally         |
+| `npm test`           | Runs the Vitest suite once                  |
+| `npm run test:watch` | Runs Vitest in watch mode                   |
+| `npm run lint`       | Lints with Oxlint                           |
+
+### Keyboard shortcuts
+
+These work when focus is outside the editor.
+
+| Key       | Action             |
+| --------- | ------------------ |
+| `Space`   | Play or pause      |
+| `→` / `←` | Step forward or back |
+| `Home`    | Jump to the first step |
+| `End`     | Jump to the last step  |
+
+## Tech stack
+
+| Area           | Tools |
+| -------------- | ----- |
+| UI             | React 19, TypeScript, Tailwind CSS, Framer Motion, Lucide icons |
+| Editor         | Monaco Editor (`@monaco-editor/react`) |
+| State          | Redux Toolkit, React Redux |
+| Code analysis  | Babel 8 (`@babel/parser`, `@babel/traverse`, `@babel/types`, `@babel/generator`) |
+| Execution      | Web Workers with a `new Function` sandbox and a 5 s timeout |
+| Tooling        | Vite 8, Vitest, Oxlint, PostCSS |
+
+## Testing
+
+The test suite has **179 tests in 14 files**. They cover the transformer, the heap serialiser, the playback engine and its Redux slice and selectors, the algorithm analyzer and all eight detectors.
+
+```bash
+npm test
+```
+
+## Limitations
+
+- Only JavaScript is supported for now.
+- Stacks, queues and graphs are recognised partly by variable name. An array named `stack`, `queue` or `dq` is drawn as that structure, while an array named `items` is drawn as a plain array.
+- A run stops after 5 seconds, so very long loops end early and report a timeout.
