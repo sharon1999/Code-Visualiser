@@ -9,13 +9,14 @@
  *
  * ### Design
  *
- * This component is the **only** component that calls `usePlayback()`.
- * All child components receive props — they have zero Redux dependencies.
- * This makes every sub-component trivially unit-testable.
+ * This component owns playback state for its children: they receive props
+ * and have zero Redux dependencies, which keeps them trivially unit-testable.
+ * (TopToolbar also calls `usePlayback()` for its Step button.)
  *
  * ### Keyboard shortcuts
- * Registered inside `usePlayback()`, not here.  Space/Arrows work regardless
- * of which element has focus (provided it is not inside an input or Monaco).
+ * Enabled here via `usePlayback({ keyboardShortcuts: true })`, and only here,
+ * so each keypress is handled once.  Space/Arrows work regardless of which
+ * element has focus (provided it is not inside an input or Monaco).
  */
 
 import React from "react";
@@ -129,7 +130,7 @@ const PlaybackController = React.memo(function PlaybackController() {
     restart,
     jumpTo,
     setSpeed,
-  } = usePlayback();
+  } = usePlayback({ keyboardShortcuts: true });
 
   const disabled = !initialized;
 

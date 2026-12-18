@@ -14,9 +14,12 @@
  *   Wrapping everything here isolates that decision.  Changing the state
  *   management layer requires changes only in this file and the store.
  *
- * ### Keyboard shortcut lifetime
- *   Listeners are registered once on mount and removed on unmount.
- *   The handler is re-created only when the engine reference changes (i.e. never).
+ * ### Keyboard shortcuts
+ *   Opt-in via `usePlayback({ keyboardShortcuts: true })`.  The hook is used
+ *   by more than one component, and each call registers its own window
+ *   listener, so exactly one caller (PlaybackController) must enable them.
+ *   Otherwise one keypress steps twice and Space toggles play twice (no-op).
+ *   Listeners are registered on mount and removed on unmount.
  */
 
 import { useEffect, useRef, useCallback } from "react";
@@ -77,7 +80,12 @@ export interface UsePlaybackReturn {
 
 // ─── Hook ────────────────────────────────────────────────────────────────────
 
-export function usePlayback(): UsePlaybackReturn {
+export interface UsePlaybackOptions {
+  /** Register the global Space / Arrow / Home / End shortcuts. Enable in one component only. */
+  keyboardShortcuts?: boolean;
+}
+
+export function usePlayback({ keyboardShortcuts = false }: UsePlaybackOptions = {}): UsePlaybackReturn {
   const dispatch = useDispatch<AppDispatch>();
 
   // ── Engine singleton ────────────────────────────────────────────────────
@@ -95,6 +103,7 @@ export function usePlayback(): UsePlaybackReturn {
 
   // ── Keyboard shortcuts ──────────────────────────────────────────────────
   useEffect(() => {
+    if (!keyboardShortcuts) return;
     const handler = (e: KeyboardEvent) => {
       // Ignore when focus is in an input / textarea / Monaco editor
       const tag = (e.target as HTMLElement)?.tagName ?? "";
@@ -129,7 +138,7 @@ export function usePlayback(): UsePlaybackReturn {
 
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [engine]);
+  }, [engine, keyboardShortcuts]);
 
   // ── Cleanup on unmount ──────────────────────────────────────────────────
   useEffect(() => () => engine.destroy(), [engine]);

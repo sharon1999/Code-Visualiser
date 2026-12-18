@@ -85,8 +85,12 @@ const Timeline = React.memo(function Timeline({
       aria-valuetext={`Step ${currentStep + 1} of ${snapshotCount}`}
       tabIndex={disabled ? -1 : 0}
       onKeyDown={(e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        // Handled here; keep the global playback shortcut from stepping again.
+        e.preventDefault();
+        e.stopPropagation();
         if (e.key === "ArrowRight") onJumpTo(Math.min(currentStep + 1, snapshotCount - 1));
-        if (e.key === "ArrowLeft") onJumpTo(Math.max(currentStep - 1, 0));
+        else onJumpTo(Math.max(currentStep - 1, 0));
       }}
       onClick={handleTrackClick}
       className={`
