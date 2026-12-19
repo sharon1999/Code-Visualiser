@@ -25,6 +25,7 @@ Write JavaScript in the browser and watch it run one step at a time. Code Visual
   - **Hover:** hover over a variable to see its type and full value.
   - **Breakpoints:** click left of a line number to set one, and Play pauses when it reaches that line.
   - **Call stack:** a panel lists the functions currently running, including each level of recursion.
+- **Measured Big-O.** The Complexity tab calls one of your functions with inputs of growing size, counts the statements it runs, and fits the counts against O(1), O(log n), O(n), O(n log n), O(n²), O(n³) and O(2ⁿ). A chart shows each measurement and the best-fitting curve.
 - **Monaco editor.** You get the same editor as VS Code, plus a console panel that shows `console.log` output and errors with line numbers.
 - **Resizable layout.** You can drag the editor, visualisation and console panels to resize them.
 
@@ -67,6 +68,7 @@ src/
 ├── playback/       playback engine, timeline, slider, speed and step controls
 ├── store/          Redux Toolkit slices: editor and playback
 ├── debugger/       editor debug view: inline values, hovers, breakpoints, call stack
+├── complexity/     measured Big-O: input generators, step counting, curve fitting, chart
 ├── hooks/          useRunCode (the whole pipeline), usePlayback, useResizablePanel
 └── components/     layout (toolbar, sidebar, panels) and the Monaco editor
 ```
@@ -121,6 +123,14 @@ bubbleSort(nums);
 
 The highlighted line is the one that **just ran**, so the values shown include its effect. If you edit the code, the debug view hides until you press Run again. Your breakpoints stay, and they move with their lines.
 
+### Measuring Big-O
+
+1. Open the **Complexity** tab under the editor.
+2. Pick a function, and choose an input for each parameter: a random, sorted or reversed array, the size `n` itself, a random number or string, or a fixed JSON value. The app guesses from the parameter names, so `nums` gets a random array and `n` gets the size.
+3. Press **Measure**. The function runs in its own Web Worker on sizes 1, 2, 3, … 16, then 24, 36, 54 and so on, up to 100,000. Growth stops early if one call passes 3 million steps, and the chart fills in as each size finishes.
+
+The result names the best-fitting curve, how clearly it beat the next one, and how much the work grew when n roughly doubled. Big-O usually describes the worst case, so choose inputs that make the function work hardest. For example, a bubble sort with an early exit is O(n²) on random input but O(n) on sorted input, and a search should look for a value that isn't there. Search targets such as `target` default to -1 for this reason.
+
 ### Keyboard shortcuts
 
 These work when focus is outside the editor.
@@ -145,7 +155,7 @@ These work when focus is outside the editor.
 
 ## Testing
 
-The test suite has **209 tests in 16 files**. They cover the transformer, the heap serialiser, the playback engine and its Redux slice and selectors (including breakpoints), the algorithm analyzer, all eight detectors and the debugger's inline-value logic.
+The test suite has **251 tests in 19 files**. They cover the transformer, the heap serialiser, the playback engine and its Redux slice and selectors (including breakpoints), the algorithm analyzer, all eight detectors, the debugger's inline-value logic, and the Big-O curve fitting. The Big-O tests run real algorithms through the whole pipeline and check the result: bubble sort, merge sort, binary search, Two Sum, recursive Fibonacci, a triple loop and a constant-time lookup.
 
 ```bash
 npm test
@@ -156,6 +166,7 @@ npm test
 - Only JavaScript is supported for now.
 - Stacks, queues and graphs are recognised partly by variable name. An array named `stack`, `queue` or `dq` is drawn as that structure, while an array named `items` is drawn as a plain array.
 - A run stops after 5 seconds, so very long loops end early and report a timeout.
+- Measured Big-O counts statements, not time. A built-in such as `sort()`, `includes()` or `slice()` counts as one step, so a loop that calls `includes()` measures as O(n) even though it is really O(n²). The result describes the inputs you chose, not every possible input.
 
 ## License
 

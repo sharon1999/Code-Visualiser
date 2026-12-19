@@ -117,9 +117,16 @@ export function useResizablePanel({
 
   const reset = useCallback(() => setSize(clamp(defaultSize)), [clamp, defaultSize]);
 
+  /** Grows the panel to at least `min` (as far as the window allows). */
+  const ensureAtLeast = useCallback(
+    (min: number) => setSize((s) => clamp(Math.max(s, min))),
+    [clamp],
+  );
+
   return {
     size,
     isDragging,
+    ensureAtLeast,
     handleProps: {
       onPointerDown,
       onPointerMove,

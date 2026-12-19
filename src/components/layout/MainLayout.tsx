@@ -93,7 +93,7 @@ const MainLayout: React.FC = () => {
         {/* Bottom Console Panel */}
         <ResizeHandle axis="y" panel={console_} label="Resize console panel" />
         <div className="flex-shrink-0" style={{ height: console_.size }}>
-          <BottomPanel />
+          <BottomPanel onRequestHeight={console_.ensureAtLeast} />
         </div>
       </div>
     </div>

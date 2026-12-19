@@ -35,6 +35,7 @@ import type {
   WorkerResponse,
 } from "../types";
 import { createHeapSerialiser, type HeapSerialiser } from "./heapSerialiser";
+import { lockDownWorkerGlobals, SHADOWED_GLOBALS } from "./sandbox";
 
 // ─── Typed self ────────────────────────────────────────────────────────────────
 
@@ -42,36 +43,7 @@ declare const self: DedicatedWorkerGlobalScope;
 
 // ─── Sandbox: global-level patching ───────────────────────────────────────────
 
-const BLOCKED_GLOBALS = [
-  "fetch",
-  "XMLHttpRequest",
-  "WebSocket",
-  "EventSource",
-  "indexedDB",
-  "openDatabase",
-  "caches",
-  "cookieStore",
-  "BroadcastChannel",
-  "SharedWorker",
-  "Notification",
-] as const;
-
-for (const name of BLOCKED_GLOBALS) {
-  try {
-    Object.defineProperty(self, name, {
-      value: undefined,
-      writable: false,
-      configurable: false,
-      enumerable: false,
-    });
-  } catch {
-    try {
-      (self as unknown as Record<string, unknown>)[name] = undefined;
-    } catch {
-      /* ignore */
-    }
-  }
-}
+lockDownWorkerGlobals(self);
 
 // ─── postMessage helper ────────────────────────────────────────────────────────
 
@@ -339,59 +311,21 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
       "__exitScope",
       "__enterLoop",
       "__exitLoop",
-      // Blocked globals
-      "window",
-      "document",
-      "localStorage",
-      "sessionStorage",
-      "location",
-      "history",
-      "navigator",
-      "fetch",
-      "XMLHttpRequest",
-      "WebSocket",
-      "EventSource",
-      "indexedDB",
-      "openDatabase",
-      "Worker",
-      "SharedWorker",
-      "ServiceWorker",
-      "Notification",
-      "alert",
-      "confirm",
-      "prompt",
+      // Blocked globals, each passed as `undefined`
+      ...SHADOWED_GLOBALS,
       // User code
       code,
     );
 
     sandboxed(
-      /* console          */ sandboxConsole,
-      /* __capture        */ __capture,
-      /* __trackVar       */ __trackVar,
-      /* __enterScope     */ __enterScope,
-      /* __exitScope      */ __exitScope,
-      /* __enterLoop      */ __enterLoop,
-      /* __exitLoop       */ __exitLoop,
-      /* window           */ undefined,
-      /* document         */ undefined,
-      /* localStorage     */ undefined,
-      /* sessionStorage   */ undefined,
-      /* location         */ undefined,
-      /* history          */ undefined,
-      /* navigator        */ undefined,
-      /* fetch            */ undefined,
-      /* XMLHttpRequest   */ undefined,
-      /* WebSocket        */ undefined,
-      /* EventSource      */ undefined,
-      /* indexedDB        */ undefined,
-      /* openDatabase     */ undefined,
-      /* Worker           */ undefined,
-      /* SharedWorker     */ undefined,
-      /* ServiceWorker    */ undefined,
-      /* Notification     */ undefined,
-      /* alert            */ undefined,
-      /* confirm          */ undefined,
-      /* prompt           */ undefined,
+      sandboxConsole,
+      __capture,
+      __trackVar,
+      __enterScope,
+      __exitScope,
+      __enterLoop,
+      __exitLoop,
+      ...SHADOWED_GLOBALS.map(() => undefined),
     );
   } catch (thrown) {
     hasError = true;
