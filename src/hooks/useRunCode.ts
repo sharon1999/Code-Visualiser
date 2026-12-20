@@ -30,11 +30,16 @@ import {
 
 export function useRunCode() {
   const dispatch = useDispatch<AppDispatch>();
-  const code     = useSelector((s: RootState) => s.editor.code);
+  const editorCode = useSelector((s: RootState) => s.editor.code);
   const isRunning = useSelector((s: RootState) => s.editor.isRunning);
 
-  const runCode = useCallback(async () => {
+  /**
+   * Runs the editor's code, or `source` when given (used when an example is
+   * loaded and run in the same click, before the store's `code` updates).
+   */
+  const runCode = useCallback(async (source?: string) => {
     if (isRunning) return;
+    const code = source ?? editorCode;
 
     // ── 1. Reset UI state ─────────────────────────────────────────────────
     dispatch(clearConsoleLogs());
@@ -110,7 +115,7 @@ export function useRunCode() {
     dispatch(setLastRunCode(snapshots.length > 0 ? code : null));
     dispatch(loadSnapshots(snapshots));
     dispatch(setIsRunning(false));
-  }, [code, isRunning, dispatch]);
+  }, [editorCode, isRunning, dispatch]);
 
   return { runCode, isRunning };
 }

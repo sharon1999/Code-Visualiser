@@ -31,8 +31,11 @@ function loadShowInlineValues(): boolean {
 
 // ─── Initial State ────────────────────────────────────────────────────────────
 
+/** What the editor holds on first load and after Reset. */
+export const DEFAULT_CODE = '// Welcome to Code Visualiser\nfunction twoSum(nums, target) {\n  \n}';
+
 const initialState: EditorState = {
-  code: '// Welcome to Code Visualiser\nfunction twoSum(nums, target) {\n  \n}',
+  code: DEFAULT_CODE,
   language: 'javascript',
   isRunning: false,
   ast: null,

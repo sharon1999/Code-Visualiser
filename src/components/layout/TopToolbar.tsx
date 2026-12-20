@@ -1,11 +1,15 @@
-import React, { useEffect } from 'react';
-import { Play, StepForward, RotateCcw, Eye, EyeOff } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Play, StepForward, RotateCcw, Eye, EyeOff, LibraryBig } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../hooks/storeHooks';
 import {
+  DEFAULT_CODE,
   INLINE_VALUES_STORAGE_KEY,
   resetCode,
+  setCode,
   setShowInlineValues,
 } from '../../store/editorSlice';
+import ExamplesGallery from '../../examples/ExamplesGallery';
+import { EXAMPLES, type Example } from '../../examples/catalog';
 import { useRunCode } from '../../hooks/useRunCode';
 import { usePlayback } from '../../hooks/usePlayback';
 
@@ -14,6 +18,8 @@ const TopToolbar: React.FC = () => {
   const { runCode, isRunning } = useRunCode();
   const { initialized, next, isAtEnd } = usePlayback();
   const showInlineValues = useAppSelector((s) => s.editor.showInlineValues);
+  const code = useAppSelector((s) => s.editor.code);
+  const [examplesOpen, setExamplesOpen] = useState(false);
 
   // Remember the choice between visits.
   useEffect(() => {
@@ -28,17 +34,37 @@ const TopToolbar: React.FC = () => {
     dispatch(resetCode());
   };
 
+  /** Loads an example into the editor and runs it. */
+  const handlePickExample = (example: Example) => {
+    const isOwnCode =
+      code.trim() !== '' && code !== DEFAULT_CODE && !EXAMPLES.some((e) => e.code === code);
+    if (isOwnCode && !window.confirm('Replace the code in the editor with this example?')) return;
+    setExamplesOpen(false);
+    dispatch(setCode(example.code));
+    void runCode(example.code);
+  };
+
   return (
     <div className="h-12 border-b border-border bg-card flex items-center px-4 justify-between">
       <div className="flex items-center space-x-4">
         <h1 className="text-sm font-semibold text-foreground tracking-wide">Code Visualiser</h1>
+        <button
+          id="btn-examples"
+          type="button"
+          onClick={() => setExamplesOpen(true)}
+          aria-haspopup="dialog"
+          className="flex items-center px-3 py-1.5 rounded-md text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+        >
+          <LibraryBig size={16} className="mr-1.5" />
+          Examples
+        </button>
       </div>
 
       <div className="flex items-center space-x-2">
         {/* Run — triggers the full transform → execute → record pipeline */}
         <button
           id="btn-run"
-          onClick={runCode}
+          onClick={() => void runCode()}
           disabled={isRunning}
           className={`flex items-center justify-center min-w-[6.5rem] px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
             isRunning
@@ -97,6 +123,11 @@ const TopToolbar: React.FC = () => {
           Inline values
         </button>
       </div>
+      <ExamplesGallery
+        open={examplesOpen}
+        onClose={() => setExamplesOpen(false)}
+        onPick={handlePickExample}
+      />
     </div>
   );
 };

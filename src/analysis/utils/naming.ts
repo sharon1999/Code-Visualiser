@@ -29,6 +29,8 @@ export const POINTER_NAMES = new Set<string>([
   "mid", "middle",
   // Partition / pivot
   "pivot", "pivotIdx", "pivot_idx",
+  // Min/max positions (selection sort, heaps)
+  "minIdx", "maxIdx", "minIndex", "maxIndex",
   // Named positions
   "head", "tail", "front", "back", "top", "bottom",
   "index", "idx", "pos", "position",

@@ -17,6 +17,7 @@ Write JavaScript in the browser and watch it run one step at a time. Code Visual
   - **Graph:** adjacency lists, where every property points to an array
   - **Hash map:** `Map` instances and plain objects used as dictionaries
   - **Variables:** an inspector for primitive values
+- **Examples gallery.** The **Examples** button opens 22 standard algorithms in eight groups: sorting, searching, hashing, stacks and queues, linked lists, trees, graphs and dynamic programming. Each card shows the time complexity and which visualisations it uses. Pick one and it loads into the editor and runs straight away.
 - **Animated visualisers.** Each structure has its own component, built with Framer Motion, so swaps, pushes and pointer moves animate between steps.
 - **Playback controls.** Play and pause, step forward and back, scrub along the timeline, change the speed from 0.25× to 8×, and use keyboard shortcuts.
 - **Debugger in the editor.** As you step, the editor works like a debugger:
@@ -69,6 +70,7 @@ src/
 ├── store/          Redux Toolkit slices: editor and playback
 ├── debugger/       editor debug view: inline values, hovers, breakpoints, call stack
 ├── complexity/     measured Big-O: input generators, step counting, curve fitting, chart
+├── examples/       the Examples gallery and its catalog of standard algorithms
 ├── hooks/          useRunCode (the whole pipeline), usePlayback, useResizablePanel
 └── components/     layout (toolbar, sidebar, panels) and the Monaco editor
 ```
@@ -84,7 +86,7 @@ npm install
 npm run dev
 ```
 
-Open the URL Vite prints, usually http://localhost:5173. Paste some code and press **Run**. For example:
+Open the URL Vite prints, usually http://localhost:5173. The quickest start is **Examples** in the toolbar: pick an algorithm and it runs straight away. Or paste your own code and press **Run**. For example:
 
 ```js
 function bubbleSort(arr) {
@@ -155,7 +157,7 @@ These work when focus is outside the editor.
 
 ## Testing
 
-The test suite has **251 tests in 19 files**. They cover the transformer, the heap serialiser, the playback engine and its Redux slice and selectors (including breakpoints), the algorithm analyzer, all eight detectors, the debugger's inline-value logic, and the Big-O curve fitting. The Big-O tests run real algorithms through the whole pipeline and check the result: bubble sort, merge sort, binary search, Two Sum, recursive Fibonacci, a triple loop and a constant-time lookup.
+The test suite has **299 tests in 20 files**. They cover the transformer, the heap serialiser, the playback engine and its Redux slice and selectors (including breakpoints), the algorithm analyzer, all eight detectors, the debugger's inline-value logic, and the Big-O curve fitting. The Big-O tests run real algorithms through the whole pipeline and check the result: bubble sort, merge sort, binary search, Two Sum, recursive Fibonacci, a triple loop and a constant-time lookup. Every program in the Examples gallery is also run through the real worker and analyser, and checked for its answer and the visualisations its card lists.
 
 ```bash
 npm test
