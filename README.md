@@ -114,8 +114,9 @@ bubbleSort(nums);
 
 | Command              | What it does                                |
 | -------------------- | ------------------------------------------- |
-| `npm run dev`        | Starts the Vite dev server with hot reload  |
-| `npm run dev:server` | Starts the AI server and restarts it when you edit it. Needs Node.js 22.18 or later, which runs TypeScript directly |
+| `npm run dev`        | Starts the app and the AI server together, in one terminal |
+| `npm run dev:web`    | Starts only the Vite dev server with hot reload |
+| `npm run dev:server` | Starts only the AI server and restarts it when you edit it. Needs Node.js 22.18 or later, which runs TypeScript directly |
 | `npm run start:server` | Starts the AI server for production |
 | `npm run build`      | Type-checks with `tsc -b`, then builds into `dist/` |
 | `npm run preview`    | Serves the production build locally         |

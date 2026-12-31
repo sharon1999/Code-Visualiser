@@ -2,8 +2,8 @@
  * Calls the AI server's /api/explain.
  *
  * In development the address is relative (`/api/explain`) and Vite forwards it
- * to `npm run dev:server`. In production it's the deployed server, from
- * VITE_AI_SERVER_URL. An address isn't a secret, so a VITE_ variable is fine
+ * to the AI server, which `npm run dev` starts too. In production it's the
+ * deployed server, from VITE_AI_SERVER_URL. An address isn't a secret, so a VITE_ variable is fine
  * for it. The API key never comes near this file: it lives only on the server.
  */
 
@@ -43,7 +43,7 @@ export function serverUrl(env: { VITE_AI_SERVER_URL?: string } = import.meta.env
 }
 
 const UNREACHABLE = import.meta.env.DEV
-  ? "Couldn't reach the AI server. Is it running? Start it with npm run dev:server."
+  ? "Couldn't reach the AI server. Check the [server] lines where npm run dev is running."
   : "Couldn't reach the AI server. Try again in a minute.";
 
 /**
