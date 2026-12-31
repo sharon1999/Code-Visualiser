@@ -98,6 +98,34 @@ describe("POST /api/explain", () => {
     expect(first).toMatch(/^[0-9a-f]{32}$/);
   });
 
+  it("passes the step's facts on to the explainer", async () => {
+    const explainer = fakeExplainer();
+    const { post } = await start({ explainer });
+    const step = { callStack: ["<global>"], before: { a: "1" }, after: { a: "1", b: "2" }, console: [] };
+    const response = await post({ code: CODE, line: 2, step });
+
+    expect(response.status).toBe(200);
+    expect(explainer.explain).toHaveBeenCalledWith({ code: CODE, line: 2, step }, expect.any(String));
+  });
+
+  const STEP = { callStack: [], before: null, after: {}, console: [] };
+  it.each([
+    ["a step that isn't an object", "step"],
+    ["a call stack that isn't a list", { ...STEP, callStack: "main" }],
+    ["a variable whose value isn't text", { ...STEP, after: { a: 1 } }],
+    ["a value that's too long", { ...STEP, after: { a: "x".repeat(301) } }],
+    ["too many variables", { ...STEP, after: Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`v${i}`, "1"])) }],
+    ["too much console output", { ...STEP, console: Array.from({ length: 21 }, () => "hi") }],
+    ["no after", { ...STEP, after: undefined }],
+  ])("refuses %s", async (_case, step) => {
+    const explainer = fakeExplainer();
+    const { post } = await start({ explainer });
+    const response = await post({ code: CODE, line: 1, step });
+
+    expect(response.status).toBe(400);
+    expect(explainer.explain).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["no code", { line: 1 }],
     ["empty code", { code: "  ", line: 1 }],

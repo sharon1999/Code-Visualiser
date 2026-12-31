@@ -6,6 +6,7 @@
  *   - Timeline / slider
  *   - StepCounter
  *   - SpeedSelector
+ *   - Explain button and its answer card (asks the AI server about the step)
  *
  * ### Design
  *
@@ -27,6 +28,8 @@ import PlaybackSlider from "./PlaybackSlider";
 import StepCounter from "./StepCounter";
 import SpeedSelector from "./SpeedSelector";
 import type { PlaybackSpeed } from "../store/playback/playbackSlice";
+import { useExplainStep } from "../explain/useExplainStep";
+import { ExplainButton, ExplainCard } from "../explain/ExplainStep";
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -127,6 +130,14 @@ const PlaybackController = React.memo(function PlaybackController() {
   } = usePlayback({ keyboardShortcuts: true });
 
   const disabled = !initialized;
+  const explainStep = useExplainStep();
+  const { explain } = explainStep;
+
+  // An explanation is about the step on screen, so stop on it first.
+  const onExplain = React.useCallback(() => {
+    pause();
+    explain();
+  }, [pause, explain]);
 
   return (
     <div
@@ -208,6 +219,14 @@ const PlaybackController = React.memo(function PlaybackController() {
           />
         </div>
 
+        <div className="ml-2">
+          <ExplainButton
+            state={explainStep.state}
+            unavailableReason={explainStep.unavailableReason}
+            onExplain={onExplain}
+          />
+        </div>
+
         {/* Spacer */}
         <div className="flex-1" />
 
@@ -218,6 +237,13 @@ const PlaybackController = React.memo(function PlaybackController() {
           disabled={disabled}
         />
       </div>
+
+      {/* ── Explanation of the current step ─────────────────────────── */}
+      <ExplainCard
+        state={explainStep.state}
+        line={currentSnapshot?.line}
+        onDismiss={explainStep.dismiss}
+      />
 
       {/* ── Empty state hint ────────────────────────────────────────── */}
       {!initialized && (

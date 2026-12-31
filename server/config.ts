@@ -14,7 +14,7 @@ export type Provider = "anthropic" | "openai";
 
 export interface ServerConfig {
   /**
-   * "anthropic" for Claude (claude.ts) or "openai" for GPT (openai.ts). Each one
+   * "anthropic" for Claude (providers/claude.ts) or "openai" for GPT (providers/openai.ts). Each one
    * reads its own key: ANTHROPIC_API_KEY or OPENAI_API_KEY.
    */
   provider: Provider;

@@ -8,7 +8,14 @@ import express, {
   type Request,
   type RequestHandler,
 } from "express";
-import { ExplainError, describeError, type ExplainInput, type Explainer } from "./explainer.ts";
+import {
+  ExplainError,
+  STEP_LIMITS,
+  describeError,
+  type ExplainInput,
+  type Explainer,
+  type StepContext,
+} from "./explainer.ts";
 import type { ServerConfig } from "./config.ts";
 import { DailyBudget, VisitorLimits, secondsUntilNextDay } from "./limits.ts";
 
@@ -127,7 +134,7 @@ export function parseExplainInput(body: unknown, maxCodeChars: number): ParsedIn
   if (typeof body !== "object" || body === null) {
     return { ok: false, error: "Send a JSON body with code and line." };
   }
-  const { code, line } = body as Record<string, unknown>;
+  const { code, line, step } = body as Record<string, unknown>;
   if (typeof code !== "string" || code.trim() === "") {
     return { ok: false, error: "code must be a non-empty string." };
   }
@@ -138,7 +145,55 @@ export function parseExplainInput(body: unknown, maxCodeChars: number): ParsedIn
   if (typeof line !== "number" || !Number.isInteger(line) || line < 1 || line > lineCount) {
     return { ok: false, error: `line must be a whole number from 1 to ${lineCount}.` };
   }
-  return { ok: true, input: { code, line } };
+  if (step === undefined) return { ok: true, input: { code, line } };
+
+  const parsedStep = parseStep(step);
+  if (typeof parsedStep === "string") return { ok: false, error: parsedStep };
+  return { ok: true, input: { code, line, step: parsedStep } };
+}
+
+/**
+ * Checks the step's facts: the right shape, and nothing longer than STEP_LIMITS.
+ * Returns the step, or an error message.
+ */
+function parseStep(step: unknown): StepContext | string {
+  if (typeof step !== "object" || step === null) return "step must be an object.";
+  const { callStack, before, after, console } = step as Record<string, unknown>;
+
+  const isShortStrings = (value: unknown, maxItems: number, maxChars: number) =>
+    Array.isArray(value) &&
+    value.length <= maxItems &&
+    value.every((item) => typeof item === "string" && item.length <= maxChars);
+  const isVariables = (value: unknown) =>
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.keys(value).length <= STEP_LIMITS.variables &&
+    Object.entries(value).every(
+      ([name, text]) =>
+        name.length <= STEP_LIMITS.nameChars &&
+        typeof text === "string" &&
+        text.length <= STEP_LIMITS.valueChars,
+    );
+
+  if (!isShortStrings(callStack, STEP_LIMITS.frames, STEP_LIMITS.nameChars)) {
+    return `step.callStack must be at most ${STEP_LIMITS.frames} function names.`;
+  }
+  if (before !== null && !isVariables(before)) {
+    return `step.before must be null or at most ${STEP_LIMITS.variables} variables, as short text.`;
+  }
+  if (!isVariables(after)) {
+    return `step.after must be at most ${STEP_LIMITS.variables} variables, as short text.`;
+  }
+  if (!isShortStrings(console, STEP_LIMITS.consoleLines, STEP_LIMITS.valueChars)) {
+    return `step.console must be at most ${STEP_LIMITS.consoleLines} short lines.`;
+  }
+  return {
+    callStack: callStack as string[],
+    before: before as Record<string, string> | null,
+    after: after as Record<string, string>,
+    console: console as string[],
+  };
 }
 
 /**
