@@ -1,5 +1,5 @@
 // The HTTP side of the AI server: routes, input checks, limits and error replies.
-// It never talks to Claude itself. It calls the Explainer it's given.
+// It never talks to an AI itself. It calls the Explainer it's given.
 
 import { createHmac, randomBytes } from "node:crypto";
 import express, {
@@ -8,7 +8,7 @@ import express, {
   type Request,
   type RequestHandler,
 } from "express";
-import { ExplainError, describeError, type ExplainInput, type Explainer } from "./claude.ts";
+import { ExplainError, describeError, type ExplainInput, type Explainer } from "./explainer.ts";
 import type { ServerConfig } from "./config.ts";
 import { DailyBudget, VisitorLimits, secondsUntilNextDay } from "./limits.ts";
 
@@ -74,7 +74,7 @@ export function createApp({ config, explainer, now = Date.now, log = console.log
       return;
     }
 
-    // 5. Ask Claude, then 6. record what the call really cost.
+    // 5. Ask the AI, then 6. record what the call really cost.
     try {
       const result = await explainer.explain(input, visitorId);
       budget.settle(reservation, result.costUsd);
@@ -105,7 +105,7 @@ export function createApp({ config, explainer, now = Date.now, log = console.log
 
       log(
         `explain failed visitor=${visitorId.slice(0, 8)} status=${failure.status}` +
-          ` cost=${usd(failure.costUsd)}: ${describeError(failure.cause ?? failure)}`,
+          ` cost=${usd(failure.costUsd)}: ${explainer.describeError(failure.cause ?? failure)}`,
       );
       res.status(failure.status).json({ ok: false, error: failure.message });
     }

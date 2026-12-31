@@ -76,7 +76,7 @@ src/
 ├── hooks/          useRunCode (the whole pipeline), usePlayback, useResizablePanel
 └── components/     layout (toolbar, sidebar, panels) and the Monaco editor
 
-server/             AI server (in progress): Node.js and Express, calls Claude, limits each visitor
+server/             AI server (in progress): Node.js and Express, calls Claude or OpenAI, limits each visitor
 ```
 
 ## Getting started

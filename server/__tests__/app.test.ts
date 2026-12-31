@@ -3,7 +3,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, it, expect, vi, type Mock } from "vitest";
 import { createApp } from "../app.ts";
-import { ExplainError, type Explainer, type Explanation } from "../claude.ts";
+import { ExplainError, type Explainer, type Explanation } from "../explainer.ts";
 import { loadConfig } from "../config.ts";
 
 const CODE = "let a = 1;\nlet b = a + 1;";
@@ -17,11 +17,16 @@ const ANSWER: Explanation = {
   costUsd: 0.0014,
 };
 
-/** A stand-in for Claude: no network, no cost. */
+/** A stand-in for the AI: no network, no cost. */
 function fakeExplainer(
   explain: Mock<Explainer["explain"]> = vi.fn<Explainer["explain"]>(async () => ANSWER),
 ) {
-  return { worstCaseCostUsd: () => 0.05, explain } satisfies Explainer;
+  return {
+    model: "fake-model",
+    worstCaseCostUsd: () => 0.05,
+    explain,
+    describeError: (error: unknown) => String(error),
+  } satisfies Explainer;
 }
 
 const servers: Server[] = [];

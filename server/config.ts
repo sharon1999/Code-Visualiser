@@ -3,12 +3,21 @@
 // Every setting has a default, so `npm run dev:server` works without any setup.
 // To change one locally, put it in server/.env (git ignores .env files), e.g.:
 //
+//   AI_PROVIDER=openai
 //   DAILY_BUDGET_USD=0.5
 //   LIMIT_PER_DAY=10
 //
 // On a hosting service, set them in its dashboard instead.
 
+/** Which company's model explains the code. */
+export type Provider = "anthropic" | "openai";
+
 export interface ServerConfig {
+  /**
+   * "anthropic" for Claude (claude.ts) or "openai" for GPT (openai.ts). Each one
+   * reads its own key: ANTHROPIC_API_KEY or OPENAI_API_KEY.
+   */
+  provider: Provider;
   /** Port to listen on. Hosting services usually set PORT themselves. */
   port: number;
   /**
@@ -32,9 +41,9 @@ export interface Limits {
   perMinute: number;
   /** Explanations one visitor may ask for per day (UTC). */
   perDay: number;
-  /** The most the server spends on Claude per day (UTC), for all visitors together, in US dollars. */
+  /** The most the server spends on the AI per day (UTC), for all visitors together, in US dollars. */
   dailyBudgetUsd: number;
-  /** The longest program, in characters, that the server sends to Claude. */
+  /** The longest program, in characters, that the server sends to the AI. */
   maxCodeChars: number;
 }
 
@@ -42,6 +51,7 @@ type Env = Record<string, string | undefined>;
 
 export function loadConfig(env: Env = process.env): ServerConfig {
   return {
+    provider: readProvider(env),
     port: readNumber(env, "PORT", 8787, { integer: true, min: 0 }),
     allowedOrigins: (env.ALLOWED_ORIGINS ?? "")
       .split(",")
@@ -55,6 +65,13 @@ export function loadConfig(env: Env = process.env): ServerConfig {
       maxCodeChars: readNumber(env, "MAX_CODE_CHARS", 10_000, { integer: true, min: 1 }),
     },
   };
+}
+
+function readProvider(env: Env): Provider {
+  const raw = env.AI_PROVIDER?.trim().toLowerCase();
+  if (raw === undefined || raw === "") return "anthropic";
+  if (raw === "anthropic" || raw === "openai") return raw;
+  throw new Error(`AI_PROVIDER must be "anthropic" or "openai", but it is "${env.AI_PROVIDER}"`);
 }
 
 function readNumber(

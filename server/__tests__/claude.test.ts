@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { describe, it, expect } from "vitest";
+import { ExplainError } from "../explainer.ts";
 import {
-  ExplainError,
   MAX_OUTPUT_TOKENS,
   MODEL,
   buildExplainRequest,
