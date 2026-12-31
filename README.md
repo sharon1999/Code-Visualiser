@@ -75,6 +75,8 @@ src/
 ├── examples/       the Examples gallery and its catalog of standard algorithms
 ├── hooks/          useRunCode (the whole pipeline), usePlayback, useResizablePanel
 └── components/     layout (toolbar, sidebar, panels) and the Monaco editor
+
+server/             AI server (in progress): Node.js and Express, calls Claude, limits each visitor
 ```
 
 ## Getting started
@@ -113,6 +115,8 @@ bubbleSort(nums);
 | Command              | What it does                                |
 | -------------------- | ------------------------------------------- |
 | `npm run dev`        | Starts the Vite dev server with hot reload  |
+| `npm run dev:server` | Starts the AI server and restarts it when you edit it. Needs Node.js 22.18 or later, which runs TypeScript directly |
+| `npm run start:server` | Starts the AI server for production |
 | `npm run build`      | Type-checks with `tsc -b`, then builds into `dist/` |
 | `npm run preview`    | Serves the production build locally         |
 | `npm test`           | Runs the Vitest suite once                  |
