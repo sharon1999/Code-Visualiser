@@ -40,7 +40,11 @@ export type ExplainResult =
   | { ok: false; error: string };
 
 /** The server's base address, without a trailing slash. Empty means the same origin. */
-export function serverUrl(env: { VITE_AI_SERVER_URL?: string } = import.meta.env): string {
+export function serverUrl(env: { VITE_AI_SERVER_URL?: string } = {
+  // Read the one variable by name: passing import.meta.env itself would make Vite
+  // copy every VITE_ variable into the bundle, including ones Vercel adds.
+  VITE_AI_SERVER_URL: import.meta.env.VITE_AI_SERVER_URL,
+}): string {
   return (env.VITE_AI_SERVER_URL ?? "").trim().replace(/\/+$/, "");
 }
 
