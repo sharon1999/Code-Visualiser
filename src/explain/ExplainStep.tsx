@@ -19,7 +19,7 @@ export const ExplainButton = React.memo(function ExplainButton({
   unavailableReason,
   onExplain,
 }: ExplainButtonProps) {
-  const loading = state.status === "loading";
+  const loading = state.status === "loading" || state.status === "streaming";
   const label = unavailableReason ?? "Explain this step with AI";
   return (
     <button
@@ -68,9 +68,10 @@ interface ExplainCardProps {
 }
 
 export const ExplainCard = React.memo(function ExplainCard({ state, line, onDismiss }: ExplainCardProps) {
-  if (state.status !== "done" && state.status !== "error") return null;
+  if (state.status === "idle" || state.status === "loading") return null;
 
   const isError = state.status === "error";
+  const streaming = state.status === "streaming";
   return (
     <div
       role="status"
@@ -96,10 +97,17 @@ export const ExplainCard = React.memo(function ExplainCard({ state, line, onDism
           <p>
             {line !== undefined && <span className="font-mono text-xs text-teal-400 mr-2">L{line}</span>}
             {withInlineCode(state.text)}
-            {state.truncated && <span className="text-slate-500"> …</span>}
+            {/* A blinking cursor while the model is still writing. */}
+            {streaming && (
+              <span
+                aria-hidden="true"
+                className="inline-block w-1.5 h-3.5 ml-0.5 -mb-0.5 bg-teal-400 animate-pulse"
+              />
+            )}
+            {state.status === "done" && state.truncated && <span className="text-slate-500"> …</span>}
           </p>
           {/* For you while you build: what each call costs. Visitors don't see it. */}
-          {import.meta.env.DEV && (
+          {import.meta.env.DEV && state.status === "done" && (
             <p className="mt-1 font-mono text-[11px] text-slate-500">
               {state.usage.inputTokens} in · {state.usage.outputTokens} out · $
               {state.usage.costUsd.toFixed(5)} · {state.remainingToday} left today

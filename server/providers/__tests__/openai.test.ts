@@ -117,9 +117,47 @@ describe("errorDetails", () => {
   });
 });
 
+/** A fake client: create() returns the response; stream() sends its text as delta events first. */
+function fakeClient(pieces: string[] = ["It makes b ", "one more than a."]) {
+  const streamCalls: { params: unknown; signal?: AbortSignal }[] = [];
+  const client: ResponsesClient = {
+    responses: {
+      create: async () => response(),
+      stream: (params, options) => {
+        streamCalls.push({ params, signal: options?.signal });
+        let listener: (event: { delta: string }) => void = () => {};
+        return {
+          on: (_event: "response.output_text.delta", fn: (event: { delta: string }) => void) => {
+            listener = fn;
+          },
+          finalResponse: async () => {
+            for (const delta of pieces) listener({ delta });
+            return response();
+          },
+        };
+      },
+    },
+  };
+  return { client, streamCalls };
+}
+
+describe("stream", () => {
+  it("passes each text delta on, sends the signal, and returns the whole response", async () => {
+    const { client, streamCalls } = fakeClient();
+    const pieces: string[] = [];
+    const signal = new AbortController().signal;
+    const request = buildRequest(PROMPT, SETTINGS, "visitor");
+    const result = await createOpenAIAdapter(client).stream(request, (text) => pieces.push(text), signal);
+
+    expect(pieces).toEqual(["It makes b ", "one more than a."]);
+    expect(streamCalls).toEqual([{ params: request, signal }]);
+    expect(result.output_text).toBe("It makes b one more than a.");
+  });
+});
+
 describe("with the shared flow", () => {
   it("prices a real-shaped response under its dated model name", async () => {
-    const client: ResponsesClient = { responses: { create: async () => response() } };
+    const { client } = fakeClient();
     const result = await createExplainer(SETTINGS, createOpenAIAdapter(client)).explain(
       { code: "let a = 1;", line: 1 },
       "visitor",

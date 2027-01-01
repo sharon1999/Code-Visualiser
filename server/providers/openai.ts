@@ -6,18 +6,36 @@
 import OpenAI from "openai";
 import type { ErrorDetails, ErrorKind, ProviderAdapter, Reply } from "./provider.ts";
 
-type Request = OpenAI.Responses.ResponseCreateParamsNonStreaming;
+// The request without `stream`: create() sends it as is, and stream() adds
+// `stream: true` itself.
+type Request = Omit<OpenAI.Responses.ResponseCreateParams, "stream">;
 type Response = OpenAI.Responses.Response;
 
-/** The one SDK method this adapter uses, typed narrowly so the tests can pass a fake. */
+/** What a streamed response gives this adapter: each piece of text, then the whole response. */
+export interface TextStream {
+  on(event: "response.output_text.delta", listener: (event: { delta: string }) => void): unknown;
+  finalResponse(): Promise<Response>;
+}
+
+/** The two SDK methods this adapter uses, typed narrowly so the tests can pass a fake. */
 export interface ResponsesClient {
-  responses: { create(params: Request): Promise<Response> };
+  responses: {
+    create(params: Request): Promise<Response>;
+    stream(params: Request, options?: { signal?: AbortSignal }): TextStream;
+  };
 }
 
 export function createOpenAIAdapter(client: ResponsesClient): ProviderAdapter<Request, Response> {
   return {
     buildRequest,
     send: (request) => client.responses.create(request),
+    // The Responses API streams typed events. Only the answer's text matters here;
+    // finalResponse() gives the complete response, as create() would have.
+    stream: (request, onText, signal) => {
+      const stream = client.responses.stream(request, { signal });
+      stream.on("response.output_text.delta", (event) => onText(event.delta));
+      return stream.finalResponse();
+    },
     readResponse,
     classifyError,
     errorDetails,

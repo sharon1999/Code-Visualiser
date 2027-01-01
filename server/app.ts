@@ -7,6 +7,7 @@ import express, {
   type Express,
   type Request,
   type RequestHandler,
+  type Response,
 } from "express";
 import {
   ExplainError,
@@ -14,6 +15,7 @@ import {
   describeError,
   type ExplainInput,
   type Explainer,
+  type Explanation,
   type StepContext,
 } from "./explainer.ts";
 import type { ServerConfig } from "./config.ts";
@@ -47,12 +49,17 @@ export function createApp({ config, explainer, now = Date.now, log = console.log
     res.json({ ok: true });
   });
 
-  app.post("/api/explain", async (req, res) => {
+  /**
+   * Steps 1–4, the same for both routes: check the input, the visitor's limits
+   * and the budget. Answers the request itself and returns null when the call
+   * can't go ahead.
+   */
+  function admit(req: Request, res: Response) {
     // 1. Check the input. The browser sends only data, never a prompt or a model.
     const parsed = parseExplainInput(req.body, config.limits.maxCodeChars);
     if (!parsed.ok) {
       res.status(400).json({ ok: false, error: parsed.error });
-      return;
+      return null;
     }
     const input = parsed.input;
 
@@ -70,7 +77,7 @@ export function createApp({ config, explainer, now = Date.now, log = console.log
             ? "You've used today's explanations. Come back tomorrow."
             : "That's a lot of questions at once. Wait a minute and try again.",
       });
-      return;
+      return null;
     }
 
     // 4. Is there room in today's budget? Reserve the most this call could cost.
@@ -78,44 +85,102 @@ export function createApp({ config, explainer, now = Date.now, log = console.log
     if (!reservation) {
       res.set("Retry-After", String(secondsUntilNextDay(now())));
       res.status(503).json({ ok: false, error: "AI help is paused until tomorrow." });
-      return;
+      return null;
     }
+    return { input, visitorId, reservation, remainingToday: check.remainingToday };
+  }
 
-    // 5. Ask the AI, then 6. record what the call really cost.
+  type Admitted = NonNullable<ReturnType<typeof admit>>;
+
+  /** Step 6 after an answer: record what it cost, and say what to send back. */
+  function succeeded({ visitorId, reservation, remainingToday }: Admitted, result: Explanation) {
+    budget.settle(reservation, result.costUsd);
+    const today = budget.today();
+    log(
+      `explain visitor=${visitorId.slice(0, 8)} model=${result.model}` +
+        ` in=${result.inputTokens} out=${result.outputTokens} cost=${usd(result.costUsd)}` +
+        ` today=${usd(today.spentUsd)} of ${usd(today.limitUsd)}`,
+    );
+    return {
+      truncated: result.truncated,
+      remainingToday,
+      usage: {
+        inputTokens: result.inputTokens,
+        outputTokens: result.outputTokens,
+        costUsd: result.costUsd,
+      },
+    };
+  }
+
+  /** Step 6 after a failure: record what it still cost, and log why. */
+  function failed({ visitorId, reservation }: Admitted, error: unknown): ExplainError {
+    const failure =
+      error instanceof ExplainError
+        ? error
+        : new ExplainError(500, "Something went wrong.", { cause: error });
+    budget.settle(reservation, failure.costUsd);
+    log(
+      `explain failed visitor=${visitorId.slice(0, 8)} status=${failure.status}` +
+        ` cost=${usd(failure.costUsd)}: ${explainer.describeError(failure.cause ?? failure)}`,
+    );
+    return failure;
+  }
+
+  // The whole answer at once, as JSON. Handy for curl and for tests.
+  app.post("/api/explain", async (req, res) => {
+    const call = admit(req, res);
+    if (!call) return;
+
+    // 5. Ask the AI.
     try {
-      const result = await explainer.explain(input, visitorId);
-      budget.settle(reservation, result.costUsd);
-
-      const today = budget.today();
-      log(
-        `explain visitor=${visitorId.slice(0, 8)} model=${result.model}` +
-          ` in=${result.inputTokens} out=${result.outputTokens} cost=${usd(result.costUsd)}` +
-          ` today=${usd(today.spentUsd)} of ${usd(today.limitUsd)}`,
-      );
-      res.json({
-        ok: true,
-        explanation: result.text,
-        truncated: result.truncated,
-        remainingToday: check.remainingToday,
-        usage: {
-          inputTokens: result.inputTokens,
-          outputTokens: result.outputTokens,
-          costUsd: result.costUsd,
-        },
-      });
+      const result = await explainer.explain(call.input, call.visitorId);
+      res.json({ ok: true, explanation: result.text, ...succeeded(call, result) });
     } catch (error) {
-      const failure =
-        error instanceof ExplainError
-          ? error
-          : new ExplainError(500, "Something went wrong.", { cause: error });
-      budget.settle(reservation, failure.costUsd);
-
-      log(
-        `explain failed visitor=${visitorId.slice(0, 8)} status=${failure.status}` +
-          ` cost=${usd(failure.costUsd)}: ${explainer.describeError(failure.cause ?? failure)}`,
-      );
+      const failure = failed(call, error);
       res.status(failure.status).json({ ok: false, error: failure.message });
     }
+  });
+
+  // The answer as the model writes it, as Server-Sent Events: a `text` event for
+  // each new piece, then one `done` or `error` event. Anything refused before the
+  // model starts (bad input, limits, budget) is a normal JSON error instead.
+  app.post("/api/explain/stream", async (req, res) => {
+    const call = admit(req, res);
+    if (!call) return;
+
+    res.status(200).set({
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      // Asks proxies in front of the server, such as a host's, not to hold the
+      // events back until the answer is complete.
+      "X-Accel-Buffering": "no",
+    });
+    res.flushHeaders();
+    const send = (event: string, data: unknown) => {
+      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    };
+
+    // If the visitor leaves (a new step, a closed tab), stop the model too, so
+    // it doesn't keep writing, and billing, an answer nobody will read.
+    const stop = new AbortController();
+    res.on("close", () => {
+      if (!res.writableFinished) stop.abort();
+    });
+
+    // 5. Ask the AI, passing each piece of text on as it arrives.
+    try {
+      const result = await explainer.explainStream(
+        call.input,
+        call.visitorId,
+        (text) => send("text", { text }),
+        stop.signal,
+      );
+      send("done", succeeded(call, result));
+    } catch (error) {
+      const failure = failed(call, error);
+      if (!stop.signal.aborted) send("error", { error: failure.message });
+    }
+    res.end();
   });
 
   // Unknown /api paths get JSON too, not Express's HTML page.

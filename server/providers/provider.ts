@@ -14,6 +14,7 @@ import {
   buildUserMessage,
   type ExplainInput,
   type Explainer,
+  type Explanation,
 } from "../explainer.ts";
 
 // ─── Settings ─────────────────────────────────────────────────────────────────
@@ -95,6 +96,12 @@ export interface ErrorDetails {
 export interface ProviderAdapter<Request, Response> {
   buildRequest(prompt: Prompt, settings: ProviderSettings, visitorId: string): Request;
   send(request: Request): Promise<Response>;
+  /**
+   * Sends the request with streaming: calls `onText` with each new piece of the
+   * answer as the model writes it, then resolves with the complete response, the
+   * same shape `send` returns. Aborting `signal` stops the model.
+   */
+  stream(request: Request, onText: (text: string) => void, signal?: AbortSignal): Promise<Response>;
   readResponse(response: Response): Reply;
   classifyError(error: unknown): ErrorKind;
   /** Facts about the error, or null when this SDK didn't make it. */
@@ -131,41 +138,64 @@ export function createExplainer<Request, Response>(
       return worstCaseCostUsd(buildPrompt(input), settings);
     },
 
-    async explain(input, visitorId) {
-      const request = adapter.buildRequest(buildPrompt(input), settings, visitorId);
+    explain(input, visitorId) {
+      return run(input, visitorId, (request) => adapter.send(request));
+    },
 
-      let response: Response;
-      try {
-        response = await adapter.send(request);
-      } catch (error) {
-        // By the time an error gets here, the SDK has already retried what was
-        // worth retrying, such as rate limits and overloads.
-        throw new ExplainError(503, ERROR_MESSAGES[adapter.classifyError(error)], { cause: error });
-      }
-
-      const reply = adapter.readResponse(response);
-      const costUsd = costOfAttempts(reply.attempts, settings);
-
-      // Check why the model stopped before reading what it wrote.
-      if (reply.stop === "refused") {
-        throw new ExplainError(422, "The AI declined to explain this code.", { costUsd });
-      }
-      const text = reply.text.trim();
-      if (text === "") {
-        throw new ExplainError(502, "The AI didn't finish an explanation. Try again.", { costUsd });
-      }
-
-      const last = reply.attempts.at(-1);
-      return {
-        text,
-        truncated: reply.stop === "truncated",
-        model: reply.model,
-        inputTokens: last?.inputTokens ?? 0,
-        outputTokens: last?.outputTokens ?? 0,
-        costUsd,
-      };
+    explainStream(input, visitorId, onText, signal) {
+      return run(input, visitorId, (request) => adapter.stream(request, onText, signal), signal);
     },
   };
+
+  /** One call, from prompt to explanation. Only how the request is sent differs. */
+  async function run(
+    input: ExplainInput,
+    visitorId: string,
+    send: (request: Request) => Promise<Response>,
+    signal?: AbortSignal,
+  ): Promise<Explanation> {
+    const prompt = buildPrompt(input);
+    const request = adapter.buildRequest(prompt, settings, visitorId);
+
+    let response: Response;
+    try {
+      response = await send(request);
+    } catch (error) {
+      if (signal?.aborted) {
+        // The visitor left before the answer finished. The provider doesn't say
+        // how many tokens it had used by then, so count the most it could have.
+        throw new ExplainError(499, "Cancelled.", {
+          cause: error,
+          costUsd: worstCaseCostUsd(prompt, settings),
+        });
+      }
+      // By the time an error gets here, the SDK has already retried what was
+      // worth retrying, such as rate limits and overloads.
+      throw new ExplainError(503, ERROR_MESSAGES[adapter.classifyError(error)], { cause: error });
+    }
+
+    const reply = adapter.readResponse(response);
+    const costUsd = costOfAttempts(reply.attempts, settings);
+
+    // Check why the model stopped before reading what it wrote.
+    if (reply.stop === "refused") {
+      throw new ExplainError(422, "The AI declined to explain this code.", { costUsd });
+    }
+    const text = reply.text.trim();
+    if (text === "") {
+      throw new ExplainError(502, "The AI didn't finish an explanation. Try again.", { costUsd });
+    }
+
+    const last = reply.attempts.at(-1);
+    return {
+      text,
+      truncated: reply.stop === "truncated",
+      model: reply.model,
+      inputTokens: last?.inputTokens ?? 0,
+      outputTokens: last?.outputTokens ?? 0,
+      costUsd,
+    };
+  }
 }
 
 // ─── Pricing ──────────────────────────────────────────────────────────────────

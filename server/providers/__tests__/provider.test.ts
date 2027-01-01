@@ -43,6 +43,15 @@ function fakeAdapter(result: Reply | Error = REPLY) {
       if (result instanceof Error) throw result;
       return result;
     }),
+    // Streams the reply's text in two pieces, as a real provider would in many.
+    stream: vi.fn(async (_request: unknown, onText: (text: string) => void, signal?: AbortSignal) => {
+      if (result instanceof Error) throw result;
+      const half = Math.ceil(result.text.length / 2);
+      onText(result.text.slice(0, half));
+      if (signal?.aborted) throw new Error("aborted");
+      onText(result.text.slice(half));
+      return result;
+    }),
     readResponse: (reply: Reply) => reply,
     classifyError: vi.fn(() => "busy" as const),
     errorDetails: () => null,
@@ -104,6 +113,36 @@ describe("createExplainer", () => {
 
   it("asks for the model in its settings", () => {
     expect(createExplainer(SETTINGS, fakeAdapter()).model).toBe("model-a");
+  });
+});
+
+describe("createExplainer, streaming", () => {
+  it("passes each piece of text on, then returns the same answer as explain", async () => {
+    const pieces: string[] = [];
+    const explainer = createExplainer(SETTINGS, fakeAdapter());
+    const streamed = await explainer.explainStream(INPUT, "visitor", (text) => pieces.push(text));
+
+    expect(pieces.join("")).toBe(REPLY.text);
+    expect(streamed).toEqual(await explainer.explain(INPUT, "visitor"));
+  });
+
+  it("counts the most a call could cost when the visitor leaves partway", async () => {
+    const stop = new AbortController();
+    const explainer = createExplainer(SETTINGS, fakeAdapter());
+    const failure = explainer.explainStream(INPUT, "visitor", () => stop.abort(), stop.signal);
+
+    await expect(failure).rejects.toMatchObject({
+      status: 499,
+      costUsd: worstCaseCostUsd(buildPrompt(INPUT), SETTINGS),
+    });
+  });
+
+  it("turns an SDK error into a 503, as explain does", async () => {
+    const explainer = createExplainer(SETTINGS, fakeAdapter(new Error("slow down")));
+    await expect(explainer.explainStream(INPUT, "visitor", () => {})).rejects.toMatchObject({
+      status: 503,
+      message: ERROR_MESSAGES.busy,
+    });
   });
 });
 

@@ -15,6 +15,8 @@ import { buildStepContext } from "./stepContext";
 export type ExplainState =
   | { status: "idle" }
   | { status: "loading" }
+  /** The answer so far, while the model is still writing it. */
+  | { status: "streaming"; text: string }
   | { status: "done"; text: string; truncated: boolean; usage: ExplainUsage; remainingToday: number }
   | { status: "error"; message: string };
 
@@ -62,9 +64,18 @@ export function useExplainStep(): ExplainStep {
     controller.current = own;
     setState({ status: "loading" });
 
+    let soFar = "";
     requestExplanation(
       { code, line: current.line, step: buildStepContext(current, previous) },
-      { signal: own.signal },
+      {
+        signal: own.signal,
+        // Show each piece as it arrives, so the answer appears as it's written.
+        onText: (piece) => {
+          if (own.signal.aborted) return;
+          soFar += piece;
+          setState({ status: "streaming", text: soFar });
+        },
+      },
     )
       .then((result) => {
         if (own.signal.aborted) return;

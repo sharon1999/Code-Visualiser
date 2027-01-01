@@ -20,13 +20,33 @@ const ANSWER: Explanation = {
 /** A stand-in for the AI: no network, no cost. */
 function fakeExplainer(
   explain: Mock<Explainer["explain"]> = vi.fn<Explainer["explain"]>(async () => ANSWER),
+  explainStream: Mock<Explainer["explainStream"]> = vi.fn<Explainer["explainStream"]>(
+    async (_input, _visitorId, onText) => {
+      onText("It makes b ");
+      onText("one more than a.");
+      return ANSWER;
+    },
+  ),
 ) {
   return {
     model: "fake-model",
     worstCaseCostUsd: () => 0.05,
     explain,
+    explainStream,
     describeError: (error: unknown) => String(error),
   } satisfies Explainer;
+}
+
+/** The events in a Server-Sent Events body, in order. */
+function parseEvents(body: string): { event: string; data: unknown }[] {
+  return body
+    .split("\n\n")
+    .filter((block) => block.trim() !== "")
+    .map((block) => {
+      const event = /^event: (.*)$/m.exec(block)?.[1] ?? "message";
+      const data = JSON.parse(/^data: (.*)$/m.exec(block)?.[1] ?? "null");
+      return { event, data };
+    });
 }
 
 const servers: Server[] = [];
@@ -50,13 +70,14 @@ async function start(options: { env?: Record<string, string>; explainer?: Explai
   await once(server, "listening");
 
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const post = (body: unknown, headers: Record<string, string> = {}) =>
-    fetch(`${base}/api/explain`, {
+  const post = (body: unknown, headers: Record<string, string> = {}, path = "/api/explain") =>
+    fetch(`${base}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body: typeof body === "string" ? body : JSON.stringify(body),
     });
-  return { base, post, log };
+  const postStream = (body: unknown) => post(body, {}, "/api/explain/stream");
+  return { base, post, postStream, log };
 }
 
 describe("GET /api/health", () => {
@@ -221,6 +242,91 @@ describe("POST /api/explain", () => {
 
     expect(response.status).toBe(500);
     expect(await response.text()).not.toContain("secret detail");
+  });
+});
+
+describe("POST /api/explain/stream", () => {
+  it("sends the answer piece by piece as Server-Sent Events, then a done event", async () => {
+    const explainer = fakeExplainer();
+    const { postStream, log } = await start({ explainer });
+    const response = await postStream({ code: CODE, line: 2 });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(/^text\/event-stream/);
+    expect(parseEvents(await response.text())).toEqual([
+      { event: "text", data: { text: "It makes b " } },
+      { event: "text", data: { text: "one more than a." } },
+      {
+        event: "done",
+        data: {
+          truncated: false,
+          remainingToday: 19,
+          usage: { inputTokens: 100, outputTokens: 50, costUsd: 0.0014 },
+        },
+      },
+    ]);
+    expect(explainer.explainStream).toHaveBeenCalledWith(
+      { code: CODE, line: 2 },
+      expect.any(String),
+      expect.any(Function),
+      expect.any(AbortSignal),
+    );
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("cost=$0.0014"));
+  });
+
+  it("ends with an error event when the AI fails after the stream has started", async () => {
+    const explainStream = vi.fn<Explainer["explainStream"]>(async (_input, _visitorId, onText) => {
+      onText("It makes");
+      throw new ExplainError(422, "The AI declined to explain this code.", { costUsd: 0.001 });
+    });
+    const { postStream } = await start({ explainer: fakeExplainer(undefined, explainStream) });
+    const events = parseEvents(await (await postStream({ code: CODE, line: 2 })).text());
+
+    expect(events).toEqual([
+      { event: "text", data: { text: "It makes" } },
+      { event: "error", data: { error: "The AI declined to explain this code." } },
+    ]);
+  });
+
+  it("refuses bad input with a JSON error before streaming anything", async () => {
+    const explainer = fakeExplainer();
+    const { postStream } = await start({ explainer });
+    const response = await postStream({ code: CODE, line: 3 });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ ok: false });
+    expect(explainer.explainStream).not.toHaveBeenCalled();
+  });
+
+  it("uses the same per-visitor limits as the JSON route", async () => {
+    const { post, postStream } = await start({ env: { LIMIT_PER_MINUTE: "1" } });
+    await post({ code: CODE, line: 1 });
+    const response = await postStream({ code: CODE, line: 1 });
+
+    expect(response.status).toBe(429);
+  });
+
+  it("stops the AI when the visitor leaves before the answer is done", async () => {
+    let signal: AbortSignal | undefined;
+    const explainStream = vi.fn<Explainer["explainStream"]>(
+      (_input, _visitorId, onText, abort) =>
+        new Promise((_resolve, reject) => {
+          signal = abort;
+          onText("It makes");
+          abort?.addEventListener("abort", () =>
+            reject(new ExplainError(499, "Cancelled.", { costUsd: 0.05 })),
+          );
+        }),
+    );
+    const { postStream, log } = await start({ explainer: fakeExplainer(undefined, explainStream) });
+    const response = await postStream({ code: CODE, line: 2 });
+    // Read the first piece, then hang up.
+    const reader = response.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+
+    await vi.waitFor(() => expect(signal?.aborted).toBe(true));
+    await vi.waitFor(() => expect(log).toHaveBeenCalledWith(expect.stringContaining("status=499")));
   });
 });
 

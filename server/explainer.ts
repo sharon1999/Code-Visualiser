@@ -55,6 +55,17 @@ export interface Explainer {
   worstCaseCostUsd(input: ExplainInput, visitorId: string): number;
   /** Asks the model. Throws an ExplainError when there's no explanation to show. */
   explain(input: ExplainInput, visitorId: string): Promise<Explanation>;
+  /**
+   * Like `explain`, but calls `onText` with each new piece of the answer as the
+   * model writes it. Aborting `signal` stops the model, and the call throws an
+   * ExplainError with status 499.
+   */
+  explainStream(
+    input: ExplainInput,
+    visitorId: string,
+    onText: (text: string) => void,
+    signal?: AbortSignal,
+  ): Promise<Explanation>;
   /** One line about an error from this provider's SDK, for the server's log. */
   describeError(error: unknown): string;
 }

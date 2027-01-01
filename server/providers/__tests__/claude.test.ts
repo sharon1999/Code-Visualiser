@@ -125,9 +125,49 @@ describe("errorDetails", () => {
   });
 });
 
+/** A fake client: create() returns the message; stream() sends its text in pieces first. */
+function fakeClient(pieces: string[] = ["It makes b ", "one more than a."]) {
+  const streamCalls: { params: unknown; signal?: AbortSignal }[] = [];
+  const client: MessagesClient = {
+    beta: {
+      messages: {
+        create: async () => message(),
+        stream: (params, options) => {
+          streamCalls.push({ params, signal: options?.signal });
+          let listener: (text: string) => void = () => {};
+          return {
+            on: (_event: "text", fn: (text: string) => void) => {
+              listener = fn;
+            },
+            finalMessage: async () => {
+              for (const piece of pieces) listener(piece);
+              return message();
+            },
+          };
+        },
+      },
+    },
+  };
+  return { client, streamCalls };
+}
+
+describe("stream", () => {
+  it("passes each piece of text on, sends the signal, and returns the whole message", async () => {
+    const { client, streamCalls } = fakeClient();
+    const pieces: string[] = [];
+    const signal = new AbortController().signal;
+    const request = buildRequest(PROMPT, SETTINGS, "visitor");
+    const response = await createClaudeAdapter(client).stream(request, (text) => pieces.push(text), signal);
+
+    expect(pieces).toEqual(["It makes b ", "one more than a."]);
+    expect(streamCalls).toEqual([{ params: request, signal }]);
+    expect(response).toEqual(message());
+  });
+});
+
 describe("with the shared flow", () => {
   it("prices a real-shaped response with Claude's prices", async () => {
-    const client: MessagesClient = { beta: { messages: { create: async () => message() } } };
+    const { client } = fakeClient();
     const result = await createExplainer(SETTINGS, createClaudeAdapter(client)).explain(
       { code: "let a = 1;", line: 1 },
       "visitor",

@@ -7,15 +7,33 @@ import type { ErrorDetails, ErrorKind, ProviderAdapter, Reply } from "./provider
 type Request = Anthropic.Beta.MessageCreateParamsNonStreaming;
 type Response = Anthropic.Beta.BetaMessage;
 
-/** The one SDK method this adapter uses, typed narrowly so the tests can pass a fake. */
+/** What a streamed message gives this adapter: each piece of text, then the whole message. */
+export interface TextStream {
+  on(event: "text", listener: (text: string) => void): unknown;
+  finalMessage(): Promise<Response>;
+}
+
+/** The two SDK methods this adapter uses, typed narrowly so the tests can pass a fake. */
 export interface MessagesClient {
-  beta: { messages: { create(params: Request): Promise<Response> } };
+  beta: {
+    messages: {
+      create(params: Request): Promise<Response>;
+      stream(params: Request, options?: { signal?: AbortSignal }): TextStream;
+    };
+  };
 }
 
 export function createClaudeAdapter(client: MessagesClient): ProviderAdapter<Request, Response> {
   return {
     buildRequest,
     send: (request) => client.beta.messages.create(request),
+    // The SDK's stream helper fires "text" for each new piece of the answer, and
+    // finalMessage() gives the complete message, as create() would have.
+    stream: (request, onText, signal) => {
+      const stream = client.beta.messages.stream(request, { signal });
+      stream.on("text", onText);
+      return stream.finalMessage();
+    },
     readResponse,
     classifyError,
     errorDetails,
